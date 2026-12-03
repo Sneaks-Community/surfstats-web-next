@@ -16,7 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "chart.js": "^4.6.1",
+    "chart.js": "^4.6.2",
     "chartjs-chart-geo": "^4.3.6",
     "country-flag-icons": "^1.6.20",
     "gamedig": "^5.3.3",
