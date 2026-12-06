@@ -16,20 +16,20 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "chart.js": "^4.6.1",
+    "chart.js": "^4.6.3",
     "chartjs-chart-geo": "^4.3.6",
     "country-flag-icons": "^1.6.20",
     "gamedig": "^5.3.3",
     "i18n-iso-countries": "^7.14.0",
-    "lucide-react": "^1.72.0",
-    "mysql2": "^3.24.6",
-    "next": "^16.4.6",
+    "lucide-react": "^1.88.0",
+    "mysql2": "^3.26.1",
+    "next": "^16.5.0",
     "pino": "^10.4.0",
-    "rate-limiter-flexible": "^11.4.1",
+    "rate-limiter-flexible": "^11.7.1",
     "react": "^19.3.1",
-    "react-chartjs-2": "^5.3.1",
+    "react-chartjs-2": "^6.0.0",
     "react-dom": "^19.3.1",
-    "redis": "^6.3.1",
+    "redis": "^6.4.0",
     "server-only": "^0.0.1",
     "world-atlas": "^2.0.2",
     "zod": "^4.6.7"
@@ -39,19 +39,16 @@
     "@tailwindcss/postcss": "4.3.5",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^24",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "eslint": "^10.14.0",
-    "eslint-config-next": "^16.4.6",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "^16.5.0",
     "tailwindcss": "4.3.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "8.73.0",
-    "vitest": "^5.1.0"
+    "typescript-eslint": "8.74.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "fast-xml-parser": "5.12.1"
-  },
-  "allowScripts": {
-    "unrs-resolver@1.12.2": true
   }
 }
