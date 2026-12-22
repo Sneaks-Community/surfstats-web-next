@@ -240,7 +240,7 @@ export async function getPlayerWrPerformanceFromCache(steamid: string, { force }
   });
 }
 
-/** Every completed map with the player's rank on it (correlated subquery, so `expensive`); gated
+/** Every completed map with the player's rank on it (correlated subqueries, so `expensive`); gated
  * behind the Times tab. Tier and WR come from map metadata, not a second full-table aggregate. */
 export async function getPlayerMapTimesFromCache(steamid: string): Promise<PlayerMapTime[]> {
   return playerCachedFetch<PlayerMapTime[]>({
@@ -252,13 +252,19 @@ export async function getPlayerMapTimesFromCache(steamid: string): Promise<Playe
     fetch: async (validSteamId) => {
       const allMapMetadata = await getAllMapMetadataFromCache();
 
+      // The map page's rank, as faster runs plus tied runs set earlier: two index range counts,
+      // since one OR'd count runs ~25% slower. The bonus and stage times count the same way.
       const [maps] = await pool.query<RowDataPacket[]>(`
         SELECT
           pt.mapname,
           pt.runtimepro,
           pt.date,
-          (SELECT COUNT(*) + 1 FROM ck_playertimes pt2
-           WHERE pt2.mapname = pt.mapname AND pt2.runtimepro < pt.runtimepro) as player_rank
+          (SELECT COUNT(*) FROM ck_playertimes pt2
+           WHERE pt2.mapname = pt.mapname AND pt2.runtimepro < pt.runtimepro)
+          + (SELECT COUNT(*) FROM ck_playertimes pt2
+             WHERE pt2.mapname = pt.mapname AND pt2.runtimepro = pt.runtimepro
+               AND (pt2.date < pt.date OR (pt2.date = pt.date AND pt2.steamid < pt.steamid)))
+          + 1 as player_rank
         FROM ck_playertimes pt
         WHERE pt.steamid = ?
         ORDER BY pt.mapname ASC
@@ -279,7 +285,7 @@ export async function getPlayerMapTimesFromCache(steamid: string): Promise<Playe
   });
 }
 
-/** Completed bonuses with the player's rank per zone (correlated subquery); behind the Times tab. */
+/** Completed bonuses with the player's rank per zone (correlated subqueries); behind the Times tab. */
 export async function getPlayerBonusTimesFromCache(steamid: string): Promise<PlayerBonusTime[]> {
   return playerCachedFetch<PlayerBonusTime[]>({
     steamid,
@@ -294,8 +300,12 @@ export async function getPlayerBonusTimesFromCache(steamid: string): Promise<Pla
           b.zonegroup,
           b.runtime,
           b.date,
-          (SELECT COUNT(*) + 1 FROM ck_bonus b2
-           WHERE b2.mapname = b.mapname AND b2.zonegroup = b.zonegroup AND b2.runtime < b.runtime) as player_rank
+          (SELECT COUNT(*) FROM ck_bonus b2
+           WHERE b2.mapname = b.mapname AND b2.zonegroup = b.zonegroup AND b2.runtime < b.runtime)
+          + (SELECT COUNT(*) FROM ck_bonus b2
+             WHERE b2.mapname = b.mapname AND b2.zonegroup = b.zonegroup AND b2.runtime = b.runtime
+               AND (b2.date < b.date OR (b2.date = b.date AND b2.steamid < b.steamid)))
+          + 1 as player_rank
         FROM ck_bonus b
         WHERE b.steamid = ?
         ORDER BY b.mapname ASC, b.zonegroup ASC
@@ -306,7 +316,7 @@ export async function getPlayerBonusTimesFromCache(steamid: string): Promise<Pla
   });
 }
 
-/** Completed stages with the player's rank on each (correlated subquery); behind the Times tab. */
+/** Completed stages with the player's rank on each (correlated subqueries); behind the Times tab. */
 export async function getPlayerStageTimesFromCache(steamid: string): Promise<PlayerStageTime[]> {
   return playerCachedFetch<PlayerStageTime[]>({
     steamid,
@@ -321,8 +331,12 @@ export async function getPlayerStageTimesFromCache(steamid: string): Promise<Pla
           s.stage,
           s.runtime,
           s.date,
-          (SELECT COUNT(*) + 1 FROM ck_stages s2
-           WHERE s2.map = s.map AND s2.stage = s.stage AND s2.runtime < s.runtime) as player_rank
+          (SELECT COUNT(*) FROM ck_stages s2
+           WHERE s2.map = s.map AND s2.stage = s.stage AND s2.runtime < s.runtime)
+          + (SELECT COUNT(*) FROM ck_stages s2
+             WHERE s2.map = s.map AND s2.stage = s.stage AND s2.runtime = s.runtime
+               AND (s2.date < s.date OR (s2.date = s.date AND s2.steamid < s.steamid)))
+          + 1 as player_rank
         FROM ck_stages s
         WHERE s.steamid = ?
         ORDER BY s.map ASC, s.stage ASC

@@ -3,9 +3,8 @@ import { mapCachedFetch } from './map-cached-fetch';
 import pool from './db';
 import type { RowDataPacket } from 'mysql2';
 
-// Paginated queries order by `runtime, date, steamid`: steamid is unique per map/zonegroup, so tied
-// times never skip or repeat across pages, and date first matches the earliest-run-wins WR rule.
-// Stage DENSE_RANK ties deliberately share a rank: do not add `steamid` to those windows.
+// Every rank orders by `runtime, date, steamid`, as the player profile's rank counts do: the earliest
+// run wins a tied time (the WR rule), and steamid, unique per zone, keeps pages from skipping rows.
 const RECORDS_CACHE_TTL = 300; // 5 minutes
 const RECORDS_COUNTS_TTL = 300; // 5 minutes
 const STAGES_CACHE_TTL = 300; // 5 minutes
@@ -160,8 +159,8 @@ export async function getStageRecordsFromCache(
 ): Promise<StageRecordsResult> {
   const offset = (page - 1) * pageSize;
 
-  // Caches only the expensive rank-ordered top 100, keyed by stage alone; sort and page are
-  // applied client-side.
+  // Caches only the rank-ordered top 100, keyed by stage alone; sort and page are applied
+  // client-side.
   const { stages, total } = await mapCachedFetch<{ stages: StageRecord[]; total: number }>({
     mapname,
     keySuffix: `stages:${stage}`,
@@ -172,51 +171,20 @@ export async function getStageRecordsFromCache(
     fetch: async (validMapname) => {
       const MAX_STAGE_RECORDS = 100;
 
-      const [wrResult, rankCountResult] = await Promise.all([
-        pool.query<RowDataPacket[]>(`
-          SELECT MIN(runtime) as wr_time FROM ck_stages WHERE map = ? AND stage = ?
-        `, [validMapname, stage]),
-        pool.query<RowDataPacket[]>(`
-          SELECT COUNT(DISTINCT \`rank\`) as total FROM (
-            SELECT
-              s.steamid,
-              DENSE_RANK() OVER (ORDER BY s.runtime ASC, s.date ASC) as \`rank\`
-            FROM ck_stages s
-            WHERE s.map = ? AND s.stage = ?
-          ) AS ranked
-        `, [validMapname, stage])
-      ]);
+      const [rows] = await pool.query<Array<Omit<StageRecord, 'rank' | 'wr_time'> & RowDataPacket>>(`
+        SELECT s.steamid, pr.name, s.stage, s.runtime, s.date, s.startspeed
+        FROM ck_stages s
+        LEFT JOIN ck_playerrank pr ON s.steamid = pr.steamid
+        WHERE s.map = ? AND s.stage = ?
+        ORDER BY s.runtime ASC, s.date ASC, s.steamid ASC
+        LIMIT ?
+      `, [validMapname, stage, MAX_STAGE_RECORDS]);
 
-      const [wrRows] = wrResult;
-      const [rankCountRows] = rankCountResult;
-
-      const wrTime = wrRows[0]?.wr_time || null;
-
-      const [stageRows] = await pool.query<Array<StageRecord & RowDataPacket>>(`
-        SELECT
-          steamid, name, stage, runtime, date, startspeed, \`rank\`, wr_time
-        FROM (
-          SELECT
-            s.steamid,
-            pr.name,
-            s.stage,
-            s.runtime,
-            s.date,
-            s.startspeed,
-            DENSE_RANK() OVER (ORDER BY s.runtime ASC, s.date ASC) as \`rank\`,
-            ? as wr_time
-          FROM ck_stages s
-          LEFT JOIN ck_playerrank pr ON s.steamid = pr.steamid
-          WHERE s.map = ? AND s.stage = ?
-        ) AS ranked_data
-        WHERE \`rank\` <= ?
-        ORDER BY \`rank\` ASC, date ASC
-      `, [wrTime, validMapname, stage, MAX_STAGE_RECORDS]);
-
-      const totalWithRank = rankCountRows[0]?.total || 0;
+      // Rows arrive in rank order, so a row's rank is its position and the first holds the WR.
+      const wr_time = rows[0]?.runtime ?? null;
       return {
-        stages: stageRows,
-        total: Math.min(totalWithRank, MAX_STAGE_RECORDS),
+        stages: rows.map((row, i) => ({ ...row, rank: i + 1, wr_time })),
+        total: rows.length,
       };
     },
   });
@@ -327,7 +295,7 @@ export async function searchLeaderboardRecordsFromCache(
   });
 }
 
-/** Name or SteamID search; DENSE_RANK runs over all stage completions before the LIKE filter. */
+/** Name or SteamID search; ROW_NUMBER runs over all stage completions before the LIKE filter. */
 export async function searchStageRecordsFromCache(
   mapname: string,
   stage: number,
@@ -355,13 +323,13 @@ export async function searchStageRecordsFromCache(
                 ranked.\`rank\`, ? AS wr_time
          FROM (
            SELECT s.steamid, pr.name, s.stage, s.runtime, s.date, s.startspeed,
-                  DENSE_RANK() OVER (ORDER BY s.runtime ASC, s.date ASC) AS \`rank\`
+                  ROW_NUMBER() OVER (ORDER BY s.runtime ASC, s.date ASC, s.steamid ASC) AS \`rank\`
            FROM ck_stages s
            LEFT JOIN ck_playerrank pr ON s.steamid = pr.steamid
            WHERE s.map = ? AND s.stage = ?
          ) ranked
          WHERE ranked.name LIKE ? OR ranked.steamid LIKE ?
-         ORDER BY ranked.\`rank\` ASC, ranked.date ASC
+         ORDER BY ranked.\`rank\` ASC
          LIMIT ?`,
         [wr_time, validMapname, stage, likePattern, likePattern, SEARCH_MAX_RESULTS]
       );

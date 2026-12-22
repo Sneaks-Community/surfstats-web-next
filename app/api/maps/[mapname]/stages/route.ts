@@ -19,7 +19,7 @@ export async function GET(
   const rawQuery = searchParams.get('q');
 
   try {
-    // The registry lists only stages with records; reject others before the heavy DENSE_RANK query.
+    // The registry lists only stages with records; reject others before any stage query.
     const stageExists = (await getStagesByMapFromCache(validMapname)).includes(stage);
 
     // Search mode: every match (up to 100), with true global ranks.

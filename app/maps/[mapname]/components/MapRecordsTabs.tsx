@@ -532,14 +532,8 @@ export default function MapRecordsTabs({
     return sortRecords(filtered, sortDirection, compareRecords(sortField, (r) => r.runtime));
   }, [allBonusRecords, bonusSearch.debouncedQuery, sortField, sortDirection]);
 
-  // Arrives in rank order; `rank` sorts by runtime instead, since tied stage times share a rank.
   const sortedStageRecords = useMemo(
-    () =>
-      sortRecords(
-        allStageRecords,
-        sortDirection,
-        compareRecords(sortField === 'rank' ? 'time' : sortField, (r) => r.runtime)
-      ),
+    () => sortRecords(allStageRecords, sortDirection, compareRecords(sortField, (r) => r.runtime)),
     [allStageRecords, sortField, sortDirection]
   );
 
