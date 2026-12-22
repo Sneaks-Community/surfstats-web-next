@@ -13,7 +13,7 @@ import { getStatsFromCache, getLatestCompletionsFromCache } from '@/lib/dashboar
 import { getPlayersFromCache } from '@/lib/player-cache';
 import { EMPTY_SEARCH } from '@/lib/validators';
 import { getSteamProfilesFromCache, type SteamAvatarSet } from '@/lib/steam';
-import { getAllMapMetadataFromCache, type MapMetadata } from '@/lib/map-cache';
+import { getAllMapMetadataFromCache } from '@/lib/map-cache';
 import logger from '@/lib/logger';
 import { getErrorMessage } from '@/lib/errors';
 import StatTile from '@/components/StatTile';
@@ -30,7 +30,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
-// Logs and returns `fallback` on failure, so one dead source never blanks the whole page.
+// Logs and returns `fallback` on failure, so one dead source never blanks the whole page. Core
+// sections pass null, so a failure can't read as zero stats or an empty leaderboard.
 async function safe<T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> {
   try {
     return await fn();
@@ -43,14 +44,15 @@ async function safe<T>(label: string, fn: () => Promise<T>, fallback: T): Promis
 export default async function Home() {
   const [stats, latestCompletions, topPlayersResult, mapMeta] = await Promise.all([
     safe('stats', getStatsFromCache, null),
-    safe('latest completions', getLatestCompletionsFromCache, []),
-    safe('top players', () => getPlayersFromCache(1, EMPTY_SEARCH), { players: [], total: 0, totalPages: 0 }),
-    safe('map metadata', getAllMapMetadataFromCache, new Map<string, MapMetadata>()),
+    safe('latest completions', getLatestCompletionsFromCache, null),
+    safe('top players', () => getPlayersFromCache(1, EMPTY_SEARCH), null),
+    safe('map metadata', getAllMapMetadataFromCache, null),
   ]);
+  const degraded = [stats, latestCompletions, topPlayersResult, mapMeta].includes(null);
 
   const mapImagesUrl = getMapImagesUrl();
 
-  const topPlayerRows = topPlayersResult.players.slice(0, 10);
+  const topPlayerRows = topPlayersResult?.players.slice(0, 10) ?? [];
 
   // Same cached avatar path as the /players table.
   const avatars = await safe(
@@ -69,12 +71,13 @@ export default async function Home() {
     avatar: avatars.get(p.steamid)?.avatarmedium || null,
   }));
 
-  const featuredMaps: FeaturedMapEntry[] = Array.from(mapMeta.values())
+  const featuredMaps: FeaturedMapEntry[] = Array.from(mapMeta?.values() ?? [])
     .sort((a, b) => b.completions - a.completions)
     .slice(0, 9)
     .map((m) => ({ mapname: m.mapname, tier: m.tier, completions: m.completions }));
 
   const recentRecords = stats?.recentRecords ?? [];
+  const completions = latestCompletions ?? [];
   const jsonLd = serializeJsonLd(websiteJsonLd(await getSiteUrl()));
 
   return (
@@ -90,6 +93,12 @@ export default async function Home() {
         <JoinServerCTA />
       </section>
 
+      {degraded && (
+        <p role="status" className="bg-surface border border-border rounded-xl px-4 py-3 text-sm text-text-muted">
+          Some statistics could not be loaded right now. Reload the page to try again.
+        </p>
+      )}
+
       {/* Grouped with the stats so the ticker reads as part of that block, not its own section. */}
       {stats && (
         <section className="space-y-2">
@@ -102,7 +111,7 @@ export default async function Home() {
             <StatTile icon={Layers} value={stats.stageCompletions} label="Stage Completions" accent="secondary" />
           </div>
 
-          {recentRecords.length > 0 || latestCompletions.length > 0 ? (
+          {recentRecords.length > 0 || completions.length > 0 ? (
             <div className="bg-surface border border-border rounded-xl overflow-hidden">
               <div className="flex items-center gap-1.5 px-4 pt-2 text-xs font-medium uppercase tracking-wider text-text-muted">
                 <Activity className="h-3.5 w-3.5" aria-hidden />
@@ -110,7 +119,7 @@ export default async function Home() {
               </div>
               <ActivityTicker
                 records={recentRecords}
-                completions={latestCompletions}
+                completions={completions}
                 mapImagesUrl={mapImagesUrl}
               />
             </div>

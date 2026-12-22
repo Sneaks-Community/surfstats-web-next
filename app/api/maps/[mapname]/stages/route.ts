@@ -18,53 +18,41 @@ export async function GET(
   const stage = parseIntParam(searchParams.get('stage'), { fallback: 1, min: 1 });
   const rawQuery = searchParams.get('q');
 
-  // The registry lists only stages with records; reject others before the heavy DENSE_RANK query.
-  const stagesList = await getStagesByMapFromCache(validMapname);
-  const stageExists = stagesList.includes(stage);
+  try {
+    // The registry lists only stages with records; reject others before the heavy DENSE_RANK query.
+    const stageExists = (await getStagesByMapFromCache(validMapname)).includes(stage);
 
-  // Search mode: every match (up to 100), with true global ranks.
-  if (rawQuery !== null) {
-    const query = validateSearchQuery(rawQuery);
-    if (query.length < MIN_SEARCH_LENGTH) {
-      return NextResponse.json({ stages: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
-    }
-    if (!stageExists) {
-      return NextResponse.json({ stages: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
-    }
-    try {
+    // Search mode: every match (up to 100), with true global ranks.
+    if (rawQuery !== null) {
+      const query = validateSearchQuery(rawQuery);
+      if (query.length < MIN_SEARCH_LENGTH || !stageExists) {
+        return NextResponse.json({ stages: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
+      }
       const { stages } = await searchStageRecordsFromCache(validMapname, stage, query);
       return NextResponse.json({ stages, total: stages.length }, {
         headers: { 'Cache-Control': SEARCH_CACHE_CONTROL },
       });
-    } catch (error: unknown) {
-      return apiError(`[API] Stage search failed for ${validMapname}`, error, 'Search failed');
     }
-  }
 
-  const { page, pageSize } = parsePageParams(searchParams);
-  const offset = (page - 1) * pageSize;
+    const { page, pageSize } = parsePageParams(searchParams);
 
-  if (!stageExists) {
-    return NextResponse.json({
-      stages: [],
-      pagination: { stage, page, pageSize, offset, total: 0, totalPages: 0 },
-    }, {
-      headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
-    });
-  }
+    if (!stageExists) {
+      return NextResponse.json({
+        stages: [],
+        pagination: { stage, page, pageSize, offset: (page - 1) * pageSize, total: 0, totalPages: 0 },
+      }, {
+        headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
+      });
+    }
 
-  try {
-    const data = await getStageRecordsFromCache(
-      validMapname,
-      stage,
-      page,
-      pageSize
-    );
+    const data = await getStageRecordsFromCache(validMapname, stage, page, pageSize);
 
     return NextResponse.json(data, {
       headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
     });
   } catch (error: unknown) {
-    return apiError(`[API] Failed to fetch stage records for ${validMapname}`, error, 'Failed to fetch stage records');
+    return rawQuery === null
+      ? apiError(`[API] Failed to fetch stage records for ${validMapname}`, error, 'Failed to fetch stage records')
+      : apiError(`[API] Stage search failed for ${validMapname}`, error, 'Search failed');
   }
 }

@@ -30,17 +30,6 @@ interface RecentRecords {
   country: string | null;
 }
 
-/** Served when the DB is unreachable. Never cached. */
-const EMPTY_DASHBOARD_STATS: DashboardStats = {
-  playerCount: 0,
-  playersMonth: 0,
-  mapCompletions: 0,
-  bonusCompletions: 0,
-  stageCompletions: 0,
-  totalPoints: 0,
-};
-
-// Throws: the fallback belongs in the caller's `onError`, which isn't cached.
 const getDashboardStatsInternal = async (): Promise<DashboardStats> => {
   const [statsRows] = await pool.query<RowDataPacket[]>('SELECT `key`, `value` FROM ck_stats');
   const statsMap = new Map<string, string>();
@@ -79,7 +68,7 @@ export async function getDashboardStatsFromCache({ force }: RefreshOptions = {})
       force,
       onError: (error) => {
         logger.error(`[StatsCache] Failed to fetch stats: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-        return EMPTY_DASHBOARD_STATS;
+        throw error;
       },
     }
   );
@@ -95,13 +84,13 @@ export async function getRecentRecordsFromCache({ force }: RefreshOptions = {}):
       force,
       onError: (error) => {
         logger.error(`[StatsCache] Failed to fetch recent records: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-        return [];
+        throw error;
       },
     }
   );
 }
 
-/** Both getters lock and fall back on their own, so this is just the pairing. */
+/** Both getters lock on their own, so this is just the pairing. */
 export async function getStatsFromCache(): Promise<DashboardStats & { recentRecords: RecentRecords[] }> {
   const [stats, recentRecords] = await Promise.all([
     getDashboardStatsFromCache(),
@@ -124,7 +113,6 @@ const getLatestCompletionsInternal = async (): Promise<
 > => {
   const startTime = Date.now();
 
-  // Throws: the fallback belongs in the caller's `onError`, which isn't cached.
   const [mapRows, bonusRows] = await Promise.all([
     pool.query<RowDataPacket[]>(`
       SELECT
@@ -192,7 +180,7 @@ export async function getLatestCompletionsFromCache({ force }: RefreshOptions = 
     force,
     onError: (error) => {
       logger.error(`[CompletionsCache] Failed to fetch completions: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-      return [];
+      throw error;
     },
   });
 }

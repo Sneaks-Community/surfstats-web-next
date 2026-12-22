@@ -208,7 +208,7 @@ export async function getTotalsFromCache({ force }: RefreshOptions = {}): Promis
     force,
     onError: (error) => {
       logger.error(`[TotalsCache] Failed to fetch totals: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-      return { totalMaps: 0, totalBonuses: 0, totalStages: 0 };
+      throw error;
     },
   });
 }

@@ -62,6 +62,13 @@ describe('getPlayerOverviewFromCache', () => {
     expect(overview?.player.rank).toBeNull();
   });
 
+  // Null is the API's 404, so a failed lookup must not read as an unknown player.
+  it('throws when the lookup fails instead of resolving null', async () => {
+    query.mockRejectedValueOnce(Object.assign(new Error('connect ECONNREFUSED'), { fatal: true }));
+
+    await expect(getPlayerOverviewFromCache(STEAM_ID)).rejects.toThrow('ECONNREFUSED');
+  });
+
   it('does not record a player that does not exist', async () => {
     query.mockResolvedValueOnce([[]]);
 
@@ -118,5 +125,12 @@ describe('getLinearVsStagedPerTierFromCache', () => {
       { tier: 1, linear: 1, staged: 0 },
       { tier: 2, linear: 1, staged: 1 },
     ]);
+  });
+
+  // Chart data: a failure empties only its own panel, not the whole profile.
+  it('resolves empty when the query fails', async () => {
+    query.mockRejectedValueOnce(new Error('boom'));
+
+    expect(await getLinearVsStagedPerTierFromCache(STEAM_ID)).toEqual([]);
   });
 });

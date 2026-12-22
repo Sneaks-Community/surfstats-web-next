@@ -41,7 +41,6 @@ export type CountrySortKey = 'rank' | 'country' | 'points' | 'players';
 const getCountriesRankingInternal = async (): Promise<CountryRank[]> => {
   logger.debug('[CountryCache] Fetching countries ranking');
 
-  // Throws on failure; the fallback lives in the caller's `onError`, uncached.
   // Aggregate in SQL rather than loading every player row into memory.
   const query = `
     SELECT
@@ -144,7 +143,7 @@ export async function getCountriesRankingFromCache(
     force,
     onError: (error) => {
       logger.error(`[CountryCache] Failed to fetch countries ranking: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-      return [];
+      throw error;
     },
   });
 }
@@ -169,7 +168,6 @@ const getCountryPlayersInternal = async (
 ): Promise<{ players: CountryPlayer[]; total: number; totalPages: number; countryName: string }> => {
   logger.debug(`[CountryCache] Fetching players for country: ${countryCode} (page: ${page}, sort: ${sort}, order: ${order})`);
 
-  // Throws on failure; the fallback lives in the caller's `onError`, uncached.
   const countryNames = getCountryNamesFromCode(countryCode);
 
   // An unresolvable country code is a real (cacheable) result, not a failure.
@@ -243,7 +241,7 @@ export async function getCountryPlayers(
       expensive: true,
       onError: (error) => {
         logger.error(`[CountryCache] Failed to fetch players for country ${countryCode}: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-        return { players: [], total: 0, totalPages: 0, countryName: countryCode };
+        throw error;
       },
     }
   );
@@ -277,7 +275,7 @@ export async function getCountryPlayerCount(countryCode: string): Promise<number
       lock: true,
       onError: (error) => {
         logger.error(`[CountryCache] Failed to count players for country ${countryCode}: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-        return 0;
+        throw error;
       },
     }
   );

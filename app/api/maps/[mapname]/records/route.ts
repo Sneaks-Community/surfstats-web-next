@@ -18,35 +18,30 @@ export async function GET(
   const validMapname = resolveMapnameParam(mapname);
   if (validMapname instanceof NextResponse) return validMapname;
 
-  // Existence check on a key the map page warms for every real map; a miss writes nothing
-  // (cachedFetch never caches null). The stage and bonus routes get this from the registry.
-  if (!(await getMapMetadataFromCache(validMapname))) {
-    return NextResponse.json({ error: 'Map not found' }, { status: 404 });
-  }
-
   const searchParams = request.nextUrl.searchParams;
   const rawQuery = searchParams.get('q');
 
-  // Search mode: every match (up to 100), by rank.
-  if (rawQuery !== null) {
-    const query = validateSearchQuery(rawQuery);
-    if (query.length < MIN_SEARCH_LENGTH) {
-      return NextResponse.json({ records: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
+  try {
+    // Existence check on a key the map page warms for every real map; a miss writes nothing
+    // (cachedFetch never caches null). The stage and bonus routes get this from the registry.
+    if (!(await getMapMetadataFromCache(validMapname))) {
+      return NextResponse.json({ error: 'Map not found' }, { status: 404 });
     }
 
-    try {
+    // Search mode: every match (up to 100), by rank.
+    if (rawQuery !== null) {
+      const query = validateSearchQuery(rawQuery);
+      if (query.length < MIN_SEARCH_LENGTH) {
+        return NextResponse.json({ records: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
+      }
+
       const { records, wr_time } = await searchLeaderboardRecordsFromCache(validMapname, query);
       return NextResponse.json({ records, wr_time, total: records.length }, {
         headers: { 'Cache-Control': SEARCH_CACHE_CONTROL },
       });
-    } catch (error: unknown) {
-      return apiError(`[API] Search failed for ${validMapname}`, error, 'Search failed');
     }
-  }
 
-  const { page, pageSize } = parsePageParams(searchParams);
-
-  try {
+    const { page, pageSize } = parsePageParams(searchParams);
     const { counts, wr_time } = await getRecordCountsAndWRFromCache(validMapname);
     // Clamp page to the real page count: bounds cache keys and OFFSET size.
     const totalPages = Math.max(1, Math.ceil(counts.leaderboardTotal / pageSize));
@@ -67,6 +62,8 @@ export async function GET(
       headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
     });
   } catch (error: unknown) {
-    return apiError(`[API] Failed to fetch records for ${validMapname}`, error, 'Failed to fetch records');
+    return rawQuery === null
+      ? apiError(`[API] Failed to fetch records for ${validMapname}`, error, 'Failed to fetch records')
+      : apiError(`[API] Search failed for ${validMapname}`, error, 'Search failed');
   }
 }

@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 const getBonusRecordsFromCache = vi.fn();
 const searchBonusRecordsFromCache = vi.fn();
+const getBonusGroupsByMapFromCache = vi.fn();
 
 vi.mock('server-only', () => ({}));
 vi.mock('../lib/map-records-cache', () => ({
@@ -11,7 +12,7 @@ vi.mock('../lib/map-records-cache', () => ({
   getRecordCountsAndWRFromCache: () => Promise.resolve({ counts: { bonusesTotal: 250 }, wr_time: null }),
 }));
 vi.mock('../lib/registry-cache', () => ({
-  getBonusGroupsByMapFromCache: () => Promise.resolve([1]),
+  getBonusGroupsByMapFromCache: (...args: unknown[]) => getBonusGroupsByMapFromCache(...args),
 }));
 vi.mock('../lib/logger', () => ({
   default: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -27,6 +28,7 @@ const call = (qs: string) => GET(
 beforeEach(() => {
   vi.clearAllMocks();
   getBonusRecordsFromCache.mockResolvedValue({ bonuses: [], pagination: {} });
+  getBonusGroupsByMapFromCache.mockResolvedValue([1]);
 });
 
 describe('bonus records route', () => {
@@ -51,5 +53,16 @@ describe('bonus records route', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ records: [], total: 0 });
     expect(searchBonusRecordsFromCache).not.toHaveBeenCalled();
+  });
+
+  // The existence lookup is the route's first DB read, so an outage there must still answer JSON.
+  it('answers a database outage in the bonus lookup with an uncached JSON 503', async () => {
+    getBonusGroupsByMapFromCache.mockRejectedValueOnce(Object.assign(new Error('connect ECONNREFUSED'), { fatal: true }));
+
+    const res = await call('bonus=1');
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'Service temporarily unavailable' });
   });
 });

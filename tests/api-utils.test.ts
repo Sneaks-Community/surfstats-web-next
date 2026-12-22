@@ -32,20 +32,34 @@ describe('parsePageParams', () => {
 // Shedding and a cache outage are both "come back shortly", not a failed
 // request: the status is what tells a client (and a crawler) to retry.
 describe('apiError', () => {
-  it('maps backpressure to 503 with Retry-After, without logging per request', () => {
-    for (const error of [new DbBusyError(), new CacheUnavailableError()]) {
+  const dbError = (props: object) => Object.assign(new Error('db'), props);
+
+  it('maps backpressure and dependency outages to an uncached 503, without logging per request', () => {
+    for (const error of [
+      new DbBusyError(),
+      new CacheUnavailableError(),
+      dbError({ code: 'ECONNREFUSED', fatal: true }),
+      dbError({ code: 'PROTOCOL_CONNECTION_LOST', fatal: true }),
+      dbError({ code: 'POOL_ENQUEUELIMIT' }),
+      dbError({ code: 'ER_QUERY_TIMEOUT', errno: 3024 }),
+      dbError({ errno: 1969 }), // MariaDB max_statement_time
+    ]) {
       const res = apiError('test', error, 'boom');
       expect(res.status).toBe(503);
       expect(res.headers.get('Retry-After')).toBe('5');
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
     }
-    // A flood would otherwise write one line per rejection; the semaphore and
-    // the cache each report their episode once, with a count.
+    // A flood would otherwise write one line per rejection; the semaphore, the
+    // cache and the loaders each report the failure themselves.
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it('leaves other failures on their given status, and logs them', () => {
-    expect(apiError('test', new Error('nope'), 'boom').status).toBe(500);
-    expect(apiError('test', new Error('nope'), 'boom', 400).status).toBe(400);
+  // A query bug must stay a 500 rather than hide behind "try again".
+  it('leaves other failures on their given status, uncached, and logs them', () => {
+    expect(apiError('test', dbError({ code: 'ER_BAD_FIELD_ERROR', fatal: false }), 'boom').status).toBe(500);
+    const res = apiError('test', new Error('nope'), 'boom', 400);
+    expect(res.status).toBe(400);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(logger.error).toHaveBeenCalledTimes(2);
   });
 });

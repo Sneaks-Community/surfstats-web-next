@@ -50,7 +50,6 @@ export async function getPlayerPageCeiling(): Promise<number> {
   return Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 }
 
-/** Throws on failure; the fallback lives in the caller's `onError`, uncached. */
 async function fetchPlayersInternal(
   page: number,
   sanitizedSearch: SearchQuery
@@ -140,7 +139,7 @@ export async function getPlayersFromCache(
       expensive: true,
       onError: (error) => {
         logger.error(`[PlayerCache] Failed to fetch players: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-        return { players: [], total: 0, totalPages: 0 };
+        throw error;
       },
     }
   );
@@ -186,7 +185,6 @@ export async function warmPlayersListCache(pageCount: number): Promise<void> {
   logger.debug(`[PlayerCache] Warmed ${Math.min(pageCount, Math.ceil(ranked.length / pageSize))} players-list page(s) from top ${ranked.length} players`);
 }
 
-/** Throws on failure; the fallback lives in the caller's `onError`, uncached. */
 async function searchPlayersInternal(sanitizedQuery: string): Promise<PlayerSearchResult[]> {
   // An empty term would be `LIKE '%%'`, a full scan matching every row. Callers bound the
   // length; this backstops them.
@@ -230,13 +228,13 @@ export async function searchPlayersFromCache(query: SearchQuery): Promise<Player
       expensive: true,
       onError: (error) => {
         logger.error(`[PlayerCache] Failed to search players: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-        return [];
+        throw error;
       },
     }
   );
 }
 
-/** Throws on failure (fallback uncached); an unknown SteamID's empty name is cached. */
+/** An unknown SteamID's empty name is cached. */
 async function getPlayerNameInternal(steamid: string): Promise<PlayerNameResult> {
   logger.debug(`[PlayerCache] Fetching player name for: ${steamid}`);
 
@@ -263,7 +261,7 @@ export async function getPlayerNameFromCache(steamid: string): Promise<{ name: s
   return cachedFetch(cacheKey, PLAYER_NAME_TTL, () => getPlayerNameInternal(steamid), {
     onError: (error) => {
       logger.error(`[PlayerCache] Failed to fetch player name for ${steamid}: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-      return { name: '' };
+      throw error;
     },
   });
 }

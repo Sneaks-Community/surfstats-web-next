@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import logger from './logger';
 import { validateMapName, validateSteamId } from './validators';
 import { parseIntParam, ITEMS_PER_PAGE, RECORDS_PAGE_SIZE } from './utils';
-import { getErrorMessage, CacheUnavailableError, DbBusyError } from './errors';
+import { getErrorMessage, isTransientError } from './errors';
 
 /** Cache-Control for the map search endpoints. */
 export const SEARCH_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=30';
@@ -48,24 +48,24 @@ export function parsePageParams(searchParams: URLSearchParams): { page: number; 
   return { page, pageSize };
 }
 
-/** Logs the error and returns `clientMessage`, keeping internals out of the response. */
+/**
+ * Logs the error and returns `clientMessage`, keeping internals out of the response. Never
+ * stored, so a shared cache can't pin a failure past the outage.
+ */
 export function apiError(
   logLabel: string,
   error: unknown,
   clientMessage: string,
   status = 500
 ): NextResponse {
-  // Cache down (the proxy's 503, for requests past its gate) or DB queue full: both transient.
-  // Not logged, since a flood would log every rejection; the cache and semaphore each report
-  // their episode once, with a count.
-
-
-  if (error instanceof CacheUnavailableError || error instanceof DbBusyError) {
+  // Same 503 as the proxy's cache gate. Not logged, since a flood would log every rejection;
+  // the cache, semaphore and loaders each report the failure themselves.
+  if (isTransientError(error)) {
     return NextResponse.json(
       { error: 'Service temporarily unavailable' },
-      { status: 503, headers: { 'Retry-After': '5' } }
+      { status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } }
     );
   }
   logger.error(`${logLabel}: ${getErrorMessage(error)}`);
-  return NextResponse.json({ error: clientMessage }, { status });
+  return NextResponse.json({ error: clientMessage }, { status, headers: { 'Cache-Control': 'no-store' } });
 }

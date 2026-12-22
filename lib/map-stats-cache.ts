@@ -115,6 +115,7 @@ export async function getWRCheckpointTimesFromCache(
     errorLabel: 'WR checkpoint times',
     expensive: true,
     errorLevel: 'warn',
+    emptyOnError: true,
     fetch: async (validMapname) => {
       const mapMetadata = await getMapMetadataFromCache(validMapname);
       const wrSteamid = mapMetadata?.wr_holder_steamid || null;
@@ -166,6 +167,7 @@ export async function getCheckpointStatsFromCache(
     errorLabel: 'checkpoint stats',
     expensive: true,
     errorLevel: 'warn',
+    emptyOnError: true,
     fetch: async (validMapname) => {
       const mapMetadata = await getMapMetadataFromCache(validMapname);
       const checkpoints = mapMetadata?.checkpoints || 0;
@@ -202,6 +204,7 @@ export async function getBonusCompletionsOverTimeFromCache(
     errorLabel: 'bonus completions over time',
     expensive: true,
     errorLevel: 'warn',
+    emptyOnError: true,
     fetch: async (validMapname) => {
       const [bonusRows] = await pool.query<BonusTimeSeriesData[]>(`
         SELECT
@@ -245,6 +248,7 @@ export async function getCompletionsOverTimeFromCache(
     errorLabel: 'completions over time',
     expensive: true,
     errorLevel: 'warn',
+    emptyOnError: true,
     fetch: async (validMapname) => {
       const [completionsRows] = await pool.query<CompletionsOverTimeData[]>(`
         SELECT
@@ -285,6 +289,7 @@ export async function getTimeOnMapDataFromCache(
     errorLabel: 'time on map data',
     expensive: true,
     errorLevel: 'warn',
+    emptyOnError: true,
     fetch: async (validMapname) => {
       const [timeOnMapRows] = await analyticsPool.query<TimeOnMapData[]>(`
         SELECT
@@ -336,6 +341,7 @@ export async function getPercentileTimesFromCache(
     errorLabel: 'percentile times',
     expensive: true,
     errorLevel: 'warn',
+    emptyOnError: true,
     fetch: async (validMapname) => {
       const [summaryRows] = await pool.query<RowDataPacket[]>(`
         SELECT

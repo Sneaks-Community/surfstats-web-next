@@ -12,8 +12,10 @@ export interface MapCachedFetchOptions<T> {
   keySuffix: string;
   /** Seconds. */
   ttl: number;
-  /** Returned uncached when the map name is invalid or the fetch throws. */
+  /** Returned uncached for an invalid map name, and for a failed fetch with `emptyOnError`. */
   empty: T;
+  /** Chart data: a failed fetch resolves to `empty` so only its panel degrades. Default throws. */
+  emptyOnError?: boolean;
   /** Loader run on a cache miss. */
   fetch: (validMapname: string) => Promise<T>;
   /** Names the operation in the error log, e.g. "leaderboard records". */
@@ -38,6 +40,7 @@ export function mapCachedFetch<T>({
   keySuffix,
   ttl,
   empty,
+  emptyOnError = false,
   fetch,
   errorLabel,
   expensive = false,
@@ -62,7 +65,8 @@ export function mapCachedFetch<T>({
       } else {
         logger.error(message);
       }
-      return empty;
+      if (emptyOnError) return empty;
+      throw error;
     },
   });
 }

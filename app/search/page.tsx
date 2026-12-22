@@ -10,7 +10,6 @@ import { searchPlayersFromCache } from '@/lib/player-cache';
 import type { PlayerSearchResult } from '@/lib/player-cache';
 import logger from '@/lib/logger';
 import type { Metadata } from 'next';
-import { getErrorCode, getErrorMessage } from '@/lib/errors';
 
 export const metadata: Metadata = {
   title: 'Search',
@@ -31,17 +30,12 @@ export default async function SearchPage({
   let maps: Awaited<ReturnType<typeof searchMaps>> = [];
 
   // Each distinct query is a `LIKE '%q%'` scan cached under its own key, so the
-  // floor bounds how cheaply those can be cycled.
+  // floor bounds how cheaply those can be cycled. A failure reaches the error boundary's retry
+  // instead of reading as "no players found".
   if (query.length >= MIN_SEARCH_LENGTH) {
-    try {
-      players = await searchPlayersFromCache(query);
-      
-      maps = await searchMaps(query, 10);
-      
-      logger.debug(`[Search] Results for "${query}": ${players.length} players, ${maps.length} maps (cached)`);
-    } catch (error: unknown) {
-      logger.error(`[Search] Query failed for "${query}": ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
-    }
+    players = await searchPlayersFromCache(query);
+    maps = await searchMaps(query, 10);
+    logger.debug(`[Search] Results for "${query}": ${players.length} players, ${maps.length} maps (cached)`);
   }
 
   const mapImagesUrl = getMapImagesUrl();

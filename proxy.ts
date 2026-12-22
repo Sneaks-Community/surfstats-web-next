@@ -45,7 +45,7 @@ export async function proxy(request: NextRequest) {
     if (isApi) {
       return NextResponse.json(
         { error: 'Service temporarily unavailable' },
-        { status: 503, headers: { ...shortCircuitHeaders, 'Retry-After': '5' } }
+        { status: 503, headers: { ...shortCircuitHeaders, 'Retry-After': '5', 'Cache-Control': 'no-store' } }
       );
     }
     return new NextResponse(cacheUnavailableHtml(), {
@@ -54,6 +54,7 @@ export async function proxy(request: NextRequest) {
         ...shortCircuitHeaders,
         'content-type': 'text/html; charset=utf-8',
         'Retry-After': '5',
+        'Cache-Control': 'no-store',
         'X-Robots-Tag': 'noindex',
       },
     });

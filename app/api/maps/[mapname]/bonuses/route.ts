@@ -18,42 +18,34 @@ export async function GET(
   const bonus = parseIntParam(searchParams.get('bonus'), { fallback: 1, min: 1 });
   const rawQuery = searchParams.get('q');
 
-  // Reject bonus zones that don't exist for this map before any heavy query.
-  const bonusGroupsList = await getBonusGroupsByMapFromCache(validMapname);
-  const bonusExists = bonusGroupsList.includes(bonus);
+  try {
+    // Reject bonus zones that don't exist for this map before any heavy query.
+    const bonusExists = (await getBonusGroupsByMapFromCache(validMapname)).includes(bonus);
 
-  // Search mode: every match (up to 100) in this bonus.
-  if (rawQuery !== null) {
-    const query = validateSearchQuery(rawQuery);
-    if (query.length < MIN_SEARCH_LENGTH) {
-      return NextResponse.json({ records: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
-    }
-    if (!bonusExists) {
-      return NextResponse.json({ records: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
-    }
+    // Search mode: every match (up to 100) in this bonus.
+    if (rawQuery !== null) {
+      const query = validateSearchQuery(rawQuery);
+      if (query.length < MIN_SEARCH_LENGTH || !bonusExists) {
+        return NextResponse.json({ records: [], total: 0 }, { headers: { 'Cache-Control': SEARCH_CACHE_CONTROL } });
+      }
 
-    try {
       const { records } = await searchBonusRecordsFromCache(validMapname, bonus, query);
       return NextResponse.json({ records, total: records.length }, {
         headers: { 'Cache-Control': SEARCH_CACHE_CONTROL },
       });
-    } catch (error: unknown) {
-      return apiError(`[API] Bonus search failed for ${validMapname}`, error, 'Search failed');
     }
-  }
 
-  const { page, pageSize } = parsePageParams(searchParams);
+    const { page, pageSize } = parsePageParams(searchParams);
 
-  if (!bonusExists) {
-    return NextResponse.json({
-      bonuses: [],
-      pagination: { bonus, page, pageSize, offset: (page - 1) * pageSize, total: 0, totalPages: 0 },
-    }, {
-      headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
-    });
-  }
+    if (!bonusExists) {
+      return NextResponse.json({
+        bonuses: [],
+        pagination: { bonus, page, pageSize, offset: (page - 1) * pageSize, total: 0, totalPages: 0 },
+      }, {
+        headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
+      });
+    }
 
-  try {
     // Clamp like records/route.ts to bound cache keys and OFFSET. The count spans every bonus, so
     // it can over-estimate but never truncate; the records tab warms its key (no new query shape).
     const { counts } = await getRecordCountsAndWRFromCache(validMapname);
@@ -64,6 +56,8 @@ export async function GET(
       headers: { 'Cache-Control': RECORDS_CACHE_CONTROL },
     });
   } catch (error: unknown) {
-    return apiError(`[API] Failed to fetch bonus records for ${validMapname}`, error, 'Failed to fetch bonus records');
+    return rawQuery === null
+      ? apiError(`[API] Failed to fetch bonus records for ${validMapname}`, error, 'Failed to fetch bonus records')
+      : apiError(`[API] Bonus search failed for ${validMapname}`, error, 'Search failed');
   }
 }

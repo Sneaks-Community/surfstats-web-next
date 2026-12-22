@@ -103,12 +103,13 @@ export interface TierDistributionRow {
 }
 
 /** Shared per-player cache: validates the SteamID, keys `<key>:<steamid>`, single-flight lock.
- * Resolves to `empty` (never cached) on an invalid SteamID or a failed fetch. */
+ * Resolves to `empty` (never cached) on an invalid SteamID, or a failed fetch with `emptyOnError`. */
 function playerCachedFetch<T>({
   steamid,
   key,
   label,
   empty,
+  emptyOnError = false,
   fetch,
   expensive = false,
   force,
@@ -118,6 +119,8 @@ function playerCachedFetch<T>({
   /** Names the data in log lines, e.g. "map times". */
   label: string;
   empty: T;
+  /** Chart data: a failed fetch resolves to `empty` so only its panel degrades. Default throws. */
+  emptyOnError?: boolean;
   fetch: (validSteamId: string) => Promise<T>;
   expensive?: boolean;
   force?: boolean;
@@ -134,13 +137,14 @@ function playerCachedFetch<T>({
     force,
     onError: (error) => {
       logger.error(`[PlayerProfileCache] Failed to fetch ${label} for ${validSteamId}: ${getErrorMessage(error)}`);
-      return empty;
+      if (emptyOnError) return empty;
+      throw error;
     },
   });
 }
 
 /** Info, rank and completion counts for the Overview tab in one round trip.
- * Null (not cached, so retried) when the SteamID is invalid or the player is not found. */
+ * Null (not cached) for an invalid SteamID or an unknown player; a failed lookup throws. */
 export async function getPlayerOverviewFromCache(steamid: string, { force }: RefreshOptions = {}): Promise<PlayerOverview | null> {
   const overview = await playerCachedFetch<PlayerOverview | null>({
     steamid,
@@ -204,6 +208,7 @@ export async function getPlayerWrPerformanceFromCache(steamid: string, { force }
     key: PLAYER_WR_PERF_KEY,
     label: 'WR performance',
     empty: [],
+    emptyOnError: true,
     force,
     fetch: async (validSteamId) => {
       const [rows] = await pool.query<RowDataPacket[]>(`
@@ -447,6 +452,7 @@ export async function getLinearVsStagedPerTierFromCache(steamid: string, { force
     key: PLAYER_TIER_DIST_KEY,
     label: 'tier distribution',
     empty: [],
+    emptyOnError: true,
     force,
     fetch: async (validSteamId) => {
       const [rows] = await pool.query<RowDataPacket[]>(

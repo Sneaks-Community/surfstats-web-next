@@ -47,3 +47,18 @@ export class DbBusyError extends Error {
     this.name = 'DbBusyError';
   }
 }
+
+// Pool queue full, and the statement timeout (MySQL code; MariaDB's 1969 has no mysql2 name).
+const TRANSIENT_DB_CODES = new Set(['POOL_ENQUEUELIMIT', 'ER_QUERY_TIMEOUT']);
+const MARIADB_STATEMENT_TIMEOUT = 1969;
+
+/**
+ * A dependency that is down or saturated, so retrying soon can succeed; anything else is a bug.
+ * mysql2 marks every connection-level failure (refused, lost, connect timeout) `fatal`.
+ */
+export function isTransientError(error: unknown): boolean {
+  if (error instanceof CacheUnavailableError || error instanceof DbBusyError) return true;
+  if (typeof error !== 'object' || error === null) return false;
+  const { fatal, errno } = error as { fatal?: unknown; errno?: unknown };
+  return fatal === true || errno === MARIADB_STATEMENT_TIMEOUT || TRANSIENT_DB_CODES.has(getErrorCode(error));
+}
