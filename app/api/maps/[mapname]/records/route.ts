@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { validateSearchQuery } from '@/lib/validators';
+import { validateRecordSort, validateSearchQuery } from '@/lib/validators';
 import { resolveMapnameParam, parsePageParams, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
 import { MIN_SEARCH_LENGTH } from '@/lib/utils';
 import {
@@ -20,6 +20,8 @@ export async function GET(
 
   const searchParams = request.nextUrl.searchParams;
   const rawQuery = searchParams.get('q');
+  const sort = validateRecordSort(searchParams.get('sort'), searchParams.get('dir'));
+  if (!sort) return NextResponse.json({ error: 'Invalid sort' }, { status: 400 });
 
   try {
     // Existence check on a key the map page warms for every real map; a miss writes nothing
@@ -46,7 +48,7 @@ export async function GET(
     // Clamp page to the real page count: bounds cache keys and OFFSET size.
     const totalPages = Math.max(1, Math.ceil(counts.leaderboardTotal / pageSize));
     const clampedPage = Math.min(page, totalPages);
-    const { records } = await getLeaderboardRecordsFromCache(validMapname, clampedPage, pageSize, wr_time);
+    const { records } = await getLeaderboardRecordsFromCache(validMapname, clampedPage, pageSize, wr_time, sort);
 
     return NextResponse.json({
       records,

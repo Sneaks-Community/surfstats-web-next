@@ -37,13 +37,27 @@ describe('bonus records route', () => {
   it('clamps page to the real page count', async () => {
     await call('bonus=1&page=10000&pageSize=20');
 
-    expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 13, 20);
+    expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 13, 20, { sort: 'rank', dir: 'asc' });
   });
 
   it('leaves a real page alone', async () => {
     await call('bonus=1&page=3&pageSize=20');
 
-    expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 3, 20);
+    expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 3, 20, { sort: 'rank', dir: 'asc' });
+  });
+
+  it('passes a validated sort through', async () => {
+    await call('bonus=1&page=2&pageSize=20&sort=speed&dir=desc');
+
+    expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 2, 20, { sort: 'speed', dir: 'desc' });
+  });
+
+  // Refused before any lookup, so a bad value never reaches a query or a cache key.
+  it('rejects an unknown sort with a 400', async () => {
+    const res = await call('bonus=1&sort=startspeed');
+
+    expect(res.status).toBe(400);
+    expect(getBonusGroupsByMapFromCache).not.toHaveBeenCalled();
   });
 
   // The client counts the raw `ab'` as three characters; it must not get a 400.

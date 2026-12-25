@@ -1,20 +1,20 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Trophy, Target, Layers } from 'lucide-react';
 import RecordSearchInput from '@/components/RecordSearchInput';
 import {
   sortRecords,
-  matchesQuery,
   parseIntParam,
   wrDiff,
   ITEMS_PER_PAGE,
-  RECORDS_PAGE_SIZE,
+  RECORD_SORT_FIELDS,
   isStagedMap,
   type SortDirection,
 } from '@/lib/utils';
 import { useRecordSearch, type LoadError } from '@/hooks/useRecordSearch';
+import { useRecordsPage } from '@/hooks/useRecordsPage';
 import { useTabs } from '@/hooks/useTabs';
 import { clientError } from '@/lib/client-logger';
 import { getErrorMessage, isAbortError } from '@/lib/errors';
@@ -29,15 +29,6 @@ interface MapRecordsTabsProps {
   numStages: number;
 }
 
-// Paginated (non-search) shapes; bonus search returns `records` instead of `bonuses`.
-interface RecordsResponse {
-  records?: MapRecord[];
-  pagination?: { total: number };
-}
-interface BonusesResponse {
-  bonuses?: BonusRecord[];
-  pagination?: { total: number };
-}
 interface StagesResponse {
   stages?: StageRecord[];
   pagination?: { total: number };
@@ -46,10 +37,9 @@ interface StagesResponse {
 type TabType = 'map' | 'bonus' | 'stages';
 
 const TABS: readonly TabType[] = ['map', 'bonus', 'stages'];
-const SORT_FIELDS: readonly SortField[] = ['rank', 'player', 'time', 'speed', 'wrDiff', 'date'];
 const SORT_DIRS: readonly SortDirection[] = ['asc', 'desc'];
 
-// Allowlist, so a crafted `?sort=` can't read as "not rank" and arm the load-all fan-out.
+// Allowlist, so a crafted `?sort=` falls back instead of sending the API a value it refuses.
 function oneOf<T extends string>(allowed: readonly T[], raw: string | null, fallback: T): T {
   return allowed.includes(raw as T) ? (raw as T) : fallback;
 }
@@ -66,7 +56,7 @@ interface SortableRecord {
   wr_time: number | null;
 }
 
-/** Shared by all three tabs (only the time field differs), so date sorts newest-first on each. */
+/** The stage tab's browser sort of its top 100, in the order the API gives map and bonus pages. */
 function compareRecords<T extends SortableRecord>(
   field: SortField,
   time: (record: T) => number
@@ -77,12 +67,8 @@ function compareRecords<T extends SortableRecord>(
         return a.name.localeCompare(b.name);
       case 'time':
         return time(a) - time(b);
-      case 'speed': {
-        // -1 = no speed data; push to the end like the wrDiff sentinel.
-        const aSpeed = a.startspeed === -1 ? Infinity : a.startspeed;
-        const bSpeed = b.startspeed === -1 ? Infinity : b.startspeed;
-        return aSpeed - bSpeed;
-      }
+      case 'speed':
+        return a.startspeed - b.startspeed;
       case 'wrDiff':
         return wrDiff(time(a), a.wr_time) - wrDiff(time(b), b.wr_time);
       case 'date':
@@ -142,7 +128,7 @@ export default function MapRecordsTabs({
   const initialBonusPage = parseIntParam(searchParams.get('bonusPage'));
   const initialStage = parseIntParam(searchParams.get('stage'));
   const initialStagePage = parseIntParam(searchParams.get('stagePage'));
-  const initialSortField = oneOf(SORT_FIELDS, searchParams.get('sort'), 'rank');
+  const initialSortField = oneOf(RECORD_SORT_FIELDS, searchParams.get('sort'), 'rank');
   const initialSortDir = oneOf(SORT_DIRS, searchParams.get('dir'), 'asc');
 
   const [activeTab, setActiveTab] = useState<TabType>(initialTab);
@@ -155,28 +141,11 @@ export default function MapRecordsTabs({
   const [sortDirection, setSortDirection] = useState<SortDirection>(initialSortDir);
   const { tablistProps, tabProps, panelProps } = useTabs(activeTab);
 
-  // Starts empty; page 1 is fetched on mount (Times activation), not server-rendered.
-  const [allLeaderboardRecords, setAllLeaderboardRecords] = useState<MapRecord[]>([]);
-  // Pages already merged above, so non-sequential navigation skips refetching them.
-  const loadedPagesRef = useRef<Set<number>>(new Set());
-  // Fetched bonus pages, keyed "${bonus}-${page}".
-  const bonusCacheRef = useRef<Map<string, BonusRecord[]>>(new Map());
-
   const [allStageRecords, setAllStageRecords] = useState<StageRecord[]>([]);
   const [totalStageRecords, setTotalStageRecords] = useState(0);
   const [isLoadingStages, setIsLoadingStages] = useState(false);
 
-  const [allBonusRecords, setAllBonusRecords] = useState<BonusRecord[]>([]);
-  const [totalBonusRecords, setTotalBonusRecords] = useState(0);
-  const [isLoadingBonuses, setIsLoadingBonuses] = useState(false);
-
-  const allLeaderboardLoadedRef = useRef<boolean>(totalRecords <= 0);
-  const [isLoadingAllLeaderboard, setIsLoadingAllLeaderboard] = useState(false);
-  const allBonusLoadedRef = useRef<Set<number>>(new Set());
-  const [isLoadingAllBonus, setIsLoadingAllBonus] = useState(false);
-
-  // One tab renders at a time, so one slot covers all three tabs' paginated loads.
-  // Each search owns its own error (see `useRecordSearch`).
+  // The stage tab's load error; map and bonus pages and each search carry their own.
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [retryToken, setRetryToken] = useState(0);
 
@@ -201,56 +170,32 @@ export default function MapRecordsTabs({
     label: 'MapRecordsTabs stage',
   });
 
+  // Rank ascending sends no sort params, so those requests keep their original cache keys.
+  const sortParams =
+    sortField === 'rank' && sortDirection === 'asc' ? '' : `&sort=${sortField}&dir=${sortDirection}`;
+  const mapRecords = useRecordsPage<MapRecord>(
+    activeTab === 'map' && !mapSearch.active
+      ? `/api/maps/${mapname}/records?page=${leaderboardPage}&pageSize=${ITEMS_PER_PAGE}${sortParams}`
+      : null,
+    'records',
+    'MapRecordsTabs'
+  );
+  const bonusRecords = useRecordsPage<BonusRecord>(
+    activeTab === 'bonus' && numBonuses > 0 && !bonusSearch.active
+      ? `/api/maps/${mapname}/bonuses?bonus=${selectedBonus}&page=${bonusPage}&pageSize=${ITEMS_PER_PAGE}${sortParams}`
+      : null,
+    'bonuses',
+    'MapRecordsTabs bonus'
+  );
+
   // Reset on map change; mapname is the only dep, to avoid pagination issues.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset on map change; the load effect refetches page 1
-    setAllLeaderboardRecords([]);
-    loadedPagesRef.current = new Set();
-    allLeaderboardLoadedRef.current = totalRecords <= 0;
-    allBonusLoadedRef.current = new Set();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset on map change; page 1 then loads for the new map
     setLeaderboardPage(1);
-    bonusCacheRef.current = new Map();
     setAllStageRecords([]);
-    setAllBonusRecords([]);
     setTotalStageRecords(0);
-    setTotalBonusRecords(0);
     setLoadError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapname]);
-
-  // Map tab, rank sort: fetch the current page if not loaded (on mount, the deferred page 1).
-  // Non-rank sorts and search use their own paths.
-  useEffect(() => {
-    if (activeTab !== 'map' || sortField !== 'rank' || mapSearch.active) return;
-    if (loadedPagesRef.current.has(leaderboardPage)) return;
-
-    const controller = new AbortController();
-    void (async () => {
-      setIsLoadingAllLeaderboard(true);
-      setLoadError(null);
-      try {
-        const data = await fetchJson<RecordsResponse>(
-          `/api/maps/${mapname}/records?page=${leaderboardPage}&pageSize=${ITEMS_PER_PAGE}`,
-          { signal: controller.signal }
-        );
-        const loaded = data.records ?? [];
-        if (loaded.length > 0) {
-          setAllLeaderboardRecords((prev) => {
-            const existingIds = new Set(prev.map((r) => r.steamid + r.date));
-            return [...prev, ...loaded.filter((r) => !existingIds.has(r.steamid + r.date))];
-          });
-        }
-        loadedPagesRef.current.add(leaderboardPage);
-      } catch (err: unknown) {
-        if (isAbortError(err)) return;
-        clientError(`Failed to load records: ${getErrorMessage(err)}`);
-        setLoadError({ message: getErrorMessage(err), retry: () => setRetryToken((t) => t + 1) });
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingAllLeaderboard(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab, sortField, mapSearch.active, leaderboardPage, mapname, retryToken]);
 
   // Loads the stage's top 100 in rank order (sorting is client-side). Aborts rather than
   // guarding in-flight, so a stale response from rapid stage switching never wins.
@@ -281,124 +226,6 @@ export default function MapRecordsTabs({
     return () => controller.abort();
   }, [activeTab, selectedStage, staged, mapname, retryToken]);
 
-  // One bonus page, cached per bonus/page. Skipped under a non-rank sort, which needs the full
-  // set (load-all path below). Failures are never cached, so a retry re-fetches.
-  useEffect(() => {
-    if (activeTab !== 'bonus' || numBonuses === 0 || sortField !== 'rank') return;
-
-    const cacheKey = `${selectedBonus}-${bonusPage}`;
-    const cachedData = bonusCacheRef.current.get(cacheKey);
-    if (cachedData) {
-      setAllBonusRecords(cachedData);
-      setIsLoadingBonuses(false);
-      setLoadError(null);
-      return;
-    }
-
-    const controller = new AbortController();
-    void (async () => {
-      setIsLoadingBonuses(true);
-      setLoadError(null);
-      try {
-        const data = await fetchJson<BonusesResponse>(
-          `/api/maps/${mapname}/bonuses?bonus=${selectedBonus}&page=${bonusPage}&pageSize=${ITEMS_PER_PAGE}`,
-          { signal: controller.signal }
-        );
-        const rows = data.bonuses ?? [];
-        bonusCacheRef.current.set(cacheKey, rows);
-        // A single rank-window page, so the full set is no longer loaded.
-        allBonusLoadedRef.current.delete(selectedBonus);
-        setAllBonusRecords(rows);
-        setTotalBonusRecords(data.pagination?.total ?? 0);
-      } catch (err: unknown) {
-        if (isAbortError(err)) return;
-        clientError(`Failed to load bonus records: ${getErrorMessage(err)}`);
-        setAllBonusRecords([]);
-        setTotalBonusRecords(0);
-        setLoadError({ message: getErrorMessage(err), retry: () => setRetryToken((t) => t + 1) });
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingBonuses(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab, selectedBonus, bonusPage, numBonuses, sortField, mapname, retryToken]);
-
-  // Non-rank sort on the map tab: load the full leaderboard once so pages follow the global sort.
-  useEffect(() => {
-    if (activeTab !== 'map') return;
-    if (sortField === 'rank') return;
-    if (mapSearch.active) return;
-    if (allLeaderboardLoadedRef.current) return;
-
-    const controller = new AbortController();
-    void (async () => {
-      setIsLoadingAllLeaderboard(true);
-      setLoadError(null);
-      try {
-        const apiPages = Math.max(1, Math.ceil(totalRecords / RECORDS_PAGE_SIZE));
-        const merged = new Map<string, MapRecord>();
-        for (let p = 1; p <= apiPages; p++) {
-          const data = await fetchJson<RecordsResponse>(
-            `/api/maps/${mapname}/records?page=${p}&pageSize=${RECORDS_PAGE_SIZE}`,
-            { signal: controller.signal }
-          );
-          if (Array.isArray(data.records)) {
-            for (const r of data.records) merged.set(r.steamid + r.date, r);
-          }
-        }
-        setAllLeaderboardRecords(Array.from(merged.values()));
-        allLeaderboardLoadedRef.current = true;
-      } catch (err: unknown) {
-        if (isAbortError(err)) return;
-        clientError(`Failed to load all records for sorting: ${getErrorMessage(err)}`);
-        setLoadError({ message: getErrorMessage(err), retry: () => setRetryToken((t) => t + 1) });
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingAllLeaderboard(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab, sortField, mapSearch.active, mapname, totalRecords, retryToken]);
-
-  // Same load-all path for the bonus tab, per bonus.
-  useEffect(() => {
-    if (activeTab !== 'bonus') return;
-    if (sortField === 'rank') return;
-    if (bonusSearch.active) return;
-    if (allBonusLoadedRef.current.has(selectedBonus)) return;
-
-    const controller = new AbortController();
-    void (async () => {
-      setIsLoadingAllBonus(true);
-      setLoadError(null);
-      try {
-        const merged = new Map<string, BonusRecord>();
-        let total = Infinity;
-        for (let p = 1; (p - 1) * RECORDS_PAGE_SIZE < total; p++) {
-          const data = await fetchJson<BonusesResponse>(
-            `/api/maps/${mapname}/bonuses?bonus=${selectedBonus}&page=${p}&pageSize=${RECORDS_PAGE_SIZE}`,
-            { signal: controller.signal }
-          );
-          total = data.pagination?.total ?? 0;
-          if (Array.isArray(data.bonuses) && data.bonuses.length > 0) {
-            for (const r of data.bonuses) merged.set(`${r.steamid}-${r.zonegroup}`, r);
-          } else {
-            break;
-          }
-        }
-        setAllBonusRecords(Array.from(merged.values()));
-        setTotalBonusRecords(merged.size);
-        allBonusLoadedRef.current.add(selectedBonus);
-      } catch (err: unknown) {
-        if (isAbortError(err)) return;
-        clientError(`Failed to load all bonus records for sorting: ${getErrorMessage(err)}`);
-        setLoadError({ message: getErrorMessage(err), retry: () => setRetryToken((t) => t + 1) });
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingAllBonus(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab, sortField, bonusSearch.active, selectedBonus, mapname, retryToken]);
-
   useEffect(() => {
     const params = new URLSearchParams();
     params.set('tab', activeTab);
@@ -425,45 +252,13 @@ export default function MapRecordsTabs({
     setActiveTab(tab);
     setSortField('rank');
     setSortDirection('asc');
-    // The error slot is shared across tabs; don't carry one tab's failure over.
-    setLoadError(null);
   };
 
-  // Map tab fetches unloaded pages first. Explicit return type: the retry closure recurses.
-  const handlePageChange = async (page: number): Promise<void> => {
-    if (activeTab === 'map') {
-      // Full set already loaded (non-rank sort path).
-      if (allLeaderboardLoadedRef.current) {
-        setLeaderboardPage(page);
-        return;
-      }
-      if (!loadedPagesRef.current.has(page)) {
-        try {
-          const data = await fetchJson<RecordsResponse>(
-            `/api/maps/${mapname}/records?page=${page}&pageSize=${ITEMS_PER_PAGE}`
-          );
-          const loaded = data.records ?? [];
-          if (loaded.length > 0) {
-            setAllLeaderboardRecords((prev) => {
-              const existingIds = new Set(prev.map((r) => r.steamid + r.date));
-              return [...prev, ...loaded.filter((r) => !existingIds.has(r.steamid + r.date))];
-            });
-            loadedPagesRef.current.add(page);
-          }
-        } catch (err: unknown) {
-          // Stay on the current page: advancing would render an empty table.
-          clientError(`Failed to load records: ${getErrorMessage(err)}`);
-          setLoadError({ message: getErrorMessage(err), retry: () => void handlePageChange(page) });
-          return;
-        }
-      }
-      setLoadError(null);
-      setLeaderboardPage(page);
-    } else if (activeTab === 'bonus') {
-      setBonusPage(page);
-    } else {
-      setStagePage(page);
-    }
+
+  const handlePageChange = (page: number) => {
+    if (activeTab === 'map') setLeaderboardPage(page);
+    else if (activeTab === 'bonus') setBonusPage(page);
+    else setStagePage(page);
   };
 
   // Searching resets that tab's own pagination as well as the search results'.
@@ -493,7 +288,7 @@ export default function MapRecordsTabs({
     setStagePage(1);
   };
 
-  // Map and bonus tabs (client-side sort).
+  // Map and bonus tabs (sorted by the API).
   const handleSort = (field: SortField) => {
     if (sortField === field) {
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
@@ -501,7 +296,7 @@ export default function MapRecordsTabs({
       setSortField(field);
       setSortDirection('asc');
     }
-    // Pages follow the sorted order under a non-rank sort; a stale high page could be out of range.
+    // A new order starts over: page N of the old order is an unrelated slice of the new one.
     setLeaderboardPage(1);
     setBonusPage(1);
   };
@@ -516,49 +311,19 @@ export default function MapRecordsTabs({
     setStagePage(1);
   };
 
-  const sortedRecords = useMemo(() => {
-    const query = mapSearch.debouncedQuery;
-    const filtered = query
-      ? allLeaderboardRecords.filter((r) => matchesQuery(query, r.name, r.steamid))
-      : allLeaderboardRecords;
-    return sortRecords(filtered, sortDirection, compareRecords(sortField, (r) => r.runtimepro));
-  }, [allLeaderboardRecords, mapSearch.debouncedQuery, sortField, sortDirection]);
+  const sortedStageRecords = useMemo(() => {
+    const sorted = sortRecords(allStageRecords, sortDirection, compareRecords(sortField, (r) => r.runtime));
+    if (sortField !== 'speed') return sorted;
+    // No speed data (-1) goes last in both directions, as on the API-sorted tabs.
+    return [...sorted.filter((r) => r.startspeed !== -1), ...sorted.filter((r) => r.startspeed === -1)];
+  }, [allStageRecords, sortField, sortDirection]);
 
-  const sortedBonusRecords = useMemo(() => {
-    const query = bonusSearch.debouncedQuery;
-    const filtered = query
-      ? allBonusRecords.filter((r) => matchesQuery(query, r.name, r.steamid))
-      : allBonusRecords;
-    return sortRecords(filtered, sortDirection, compareRecords(sortField, (r) => r.runtime));
-  }, [allBonusRecords, bonusSearch.debouncedQuery, sortField, sortDirection]);
-
-  const sortedStageRecords = useMemo(
-    () => sortRecords(allStageRecords, sortDirection, compareRecords(sortField, (r) => r.runtime)),
-    [allStageRecords, sortField, sortDirection]
-  );
-
-  // Search (≥3 chars) pages the server results; rank sort filters by rank window (pages load
-  // lazily, out of order); non-rank sort slices the fully loaded set (load-all effects).
-  const rankWindow = <T extends { rank: number }>(rows: T[], page: number): T[] =>
-    rows.filter((r) => r.rank >= (page - 1) * ITEMS_PER_PAGE + 1 && r.rank <= page * ITEMS_PER_PAGE);
-  const pageSlice = <T,>(rows: T[], page: number): T[] =>
-    rows.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
-
-  const mapRows = mapSearch.active
-    ? mapSearch.pageRows
-    : sortField === 'rank'
-      ? rankWindow(sortedRecords, leaderboardPage)
-      : pageSlice(sortedRecords, leaderboardPage);
-
-  const bonusRows = bonusSearch.active
-    ? bonusSearch.pageRows
-    : sortField === 'rank'
-      ? rankWindow(sortedBonusRecords, bonusPage)
-      : pageSlice(sortedBonusRecords, bonusPage);
-
+  // Search (≥3 chars) pages the server results; otherwise map and bonus show the API's page.
+  const mapRows = mapSearch.active ? mapSearch.pageRows : mapRecords.rows;
+  const bonusRows = bonusSearch.active ? bonusSearch.pageRows : bonusRecords.rows;
   const stageRows = stageSearch.active
     ? stageSearch.pageRows
-    : pageSlice(sortedStageRecords, stagePage);
+    : sortedStageRecords.slice((stagePage - 1) * ITEMS_PER_PAGE, stagePage * ITEMS_PER_PAGE);
 
   const tabButtonClass = (isActive: boolean) =>
     `px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-2 ${
@@ -669,9 +434,9 @@ export default function MapRecordsTabs({
             sortDirection={sortDirection}
             onSort={handleSort}
             query={mapSearch.query}
-            error={mapSearch.error ?? loadError}
-            loading={mapSearch.isSearching || isLoadingAllLeaderboard}
-            loadingLabel={mapSearch.isSearching ? 'Searching all completions...' : 'Sorting all completions...'}
+            error={mapSearch.error ?? mapRecords.error}
+            loading={mapSearch.isSearching || mapRecords.loading}
+            loadingLabel={mapSearch.isSearching ? 'Searching all completions...' : 'Loading completions...'}
             emptyMessage={mapSearch.active ? 'No players found matching your search.' : 'No completions yet.'}
             page={mapSearch.active ? mapSearch.page : leaderboardPage}
             totalPages={mapSearch.active ? mapSearch.totalPages : Math.ceil(totalRecords / ITEMS_PER_PAGE)}
@@ -686,8 +451,8 @@ export default function MapRecordsTabs({
             sortDirection={sortDirection}
             onSort={handleSort}
             query={bonusSearch.query}
-            error={bonusSearch.error ?? loadError}
-            loading={bonusSearch.isSearching || isLoadingBonuses || isLoadingAllBonus}
+            error={bonusSearch.error ?? bonusRecords.error}
+            loading={bonusSearch.isSearching || bonusRecords.loading}
             loadingLabel={bonusSearch.isSearching ? 'Searching all completions...' : 'Loading bonus completions...'}
             emptyMessage={
               bonusSearch.active
@@ -695,7 +460,7 @@ export default function MapRecordsTabs({
                 : `No bonus completions for Bonus ${selectedBonus}.`
             }
             page={bonusSearch.active ? bonusSearch.page : bonusPage}
-            totalPages={bonusSearch.active ? bonusSearch.totalPages : Math.ceil(totalBonusRecords / ITEMS_PER_PAGE)}
+            totalPages={bonusSearch.active ? bonusSearch.totalPages : Math.ceil(bonusRecords.total / ITEMS_PER_PAGE)}
             onPageChange={bonusSearch.active ? bonusSearch.setPage : handlePageChange}
           />
         )}

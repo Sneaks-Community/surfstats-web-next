@@ -3,6 +3,7 @@ import {
   EMPTY_SEARCH,
   validateMapName,
   validatePlayerName,
+  validateRecordSort,
   validateSearchQuery,
   validateSteamId,
 } from '../lib/validators';
@@ -75,5 +76,25 @@ describe('validatePlayerName', () => {
     expect(validatePlayerName('')).toBe('Unknown');
     expect(validatePlayerName('   ')).toBe('Unknown');
     expect(validatePlayerName('n'.repeat(65))).toBe('Unknown');
+  });
+});
+
+// The pair picks a fixed ORDER BY on the server, so anything off the list must be refused, not passed on.
+describe('validateRecordSort', () => {
+  it('defaults to rank ascending', () => {
+    expect(validateRecordSort(null, null)).toEqual({ sort: 'rank', dir: 'asc' });
+    expect(validateRecordSort('date', null)).toEqual({ sort: 'date', dir: 'asc' });
+  });
+
+  it('accepts every column in both directions', () => {
+    for (const sort of ['rank', 'player', 'time', 'speed', 'wrDiff', 'date']) {
+      expect(validateRecordSort(sort, 'desc')).toEqual({ sort, dir: 'desc' });
+    }
+  });
+
+  it('refuses unknown values', () => {
+    expect(validateRecordSort('name; DROP TABLE ck_playertimes', 'asc')).toBeNull();
+    expect(validateRecordSort('time', 'sideways')).toBeNull();
+    expect(validateRecordSort('', null)).toBeNull();
   });
 });

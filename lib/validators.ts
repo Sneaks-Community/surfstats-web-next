@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RECORD_SORT_FIELDS, type RecordSortField, type SortDirection } from './utils';
 
 export const steamIdSchema = z.string().trim().min(1).max(64).regex(
   /^(STEAM_[0-5]:[0-1]:[0-9]+|[0-9]+)$/,
@@ -46,6 +47,24 @@ export function validateSearchQuery(query: string | undefined): SearchQuery {
 }
 
 export const EMPTY_SEARCH = validateSearchQuery('');
+
+export interface RecordSort {
+  sort: RecordSortField;
+  dir: SortDirection;
+}
+
+export const DEFAULT_RECORD_SORT: RecordSort = { sort: 'rank', dir: 'asc' };
+
+const recordSortSchema = z.object({
+  sort: z.enum(RECORD_SORT_FIELDS).default('rank'),
+  dir: z.enum(['asc', 'desc']).default('asc'),
+});
+
+/** `?sort=` and `?dir=` of a records request; absent means rank ascending, an unknown value null. */
+export function validateRecordSort(sort: string | null, dir: string | null): RecordSort | null {
+  const result = recordSortSchema.safeParse({ sort: sort ?? undefined, dir: dir ?? undefined });
+  return result.success ? result.data : null;
+}
 
 /** Trimmed name, or 'Unknown' if missing, blank or over 64 chars. React escapes it on render. */
 export function validatePlayerName(name: string | null | undefined): string {

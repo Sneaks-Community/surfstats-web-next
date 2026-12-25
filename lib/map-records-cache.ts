@@ -2,6 +2,7 @@ import 'server-only';
 import { mapCachedFetch } from './map-cached-fetch';
 import pool from './db';
 import type { RowDataPacket } from 'mysql2';
+import { DEFAULT_RECORD_SORT, type RecordSort } from './validators';
 
 // Every rank orders by `runtime, date, steamid`, as the player profile's rank counts do: the earliest
 // run wins a tied time (the WR rule), and steamid, unique per zone, keeps pages from skipping rows.
@@ -9,6 +10,29 @@ const RECORDS_CACHE_TTL = 300; // 5 minutes
 const RECORDS_COUNTS_TTL = 300; // 5 minutes
 const STAGES_CACHE_TTL = 300; // 5 minutes
 const BONUSES_CACHE_TTL = 300; // 5 minutes
+
+/** Display order over the ranked rows: a fixed string per accepted value, never request text.
+ * Ties keep rank order in both directions. */
+export function recordsOrderBy(time: 'runtimepro' | 'runtime', { sort, dir }: RecordSort): string {
+  const d = dir === 'asc' ? 'ASC' : 'DESC';
+  switch (sort) {
+    case 'player':
+      return `name ${d}, \`rank\``;
+    case 'time':
+    case 'wrDiff': // one WR per leaderboard, so the gap orders like the time
+      return `${time} ${d}, \`rank\``;
+    case 'speed':
+      return `startspeed = -1, startspeed ${d}, \`rank\``; // -1 = no speed data, last either way
+    case 'date':
+      return `date ${dir === 'asc' ? 'DESC' : 'ASC'}, \`rank\``; // ascending means newest first
+    default:
+      return `\`rank\` ${d}`;
+  }
+}
+
+/** Rank ascending keeps its original key; every other order gets its own. */
+const sortKeySuffix = ({ sort, dir }: RecordSort): string =>
+  sort === 'rank' && dir === 'asc' ? '' : `:${sort}:${dir}`;
 
 interface RecordCounts {
   leaderboardTotal: number;
@@ -115,13 +139,14 @@ export async function getLeaderboardRecordsFromCache(
   mapname: string,
   page: number,
   pageSize: number,
-  wr_time: number | null = null
+  wr_time: number | null = null,
+  sort: RecordSort = DEFAULT_RECORD_SORT
 ): Promise<LeaderboardResult> {
   const offset = (page - 1) * pageSize;
 
   return mapCachedFetch<LeaderboardResult>({
     mapname,
-    keySuffix: `leaderboard:${page}:${pageSize}`,
+    keySuffix: `leaderboard:${page}:${pageSize}${sortKeySuffix(sort)}`,
     ttl: RECORDS_CACHE_TTL,
     empty: { records: [], wr_time: null },
     errorLabel: 'leaderboard records',
@@ -135,6 +160,8 @@ export async function getLeaderboardRecordsFromCache(
         localWrTime = wrTimeRows[0]?.wr_time || null;
       }
 
+      // The window numbers every run on the map before ORDER BY and LIMIT, so any display order
+      // shows the global rank; a derived table would cost ~40% more under concurrent load.
       const [leaderboardRows] = await pool.query<Array<MapRecord & RowDataPacket>>(`
         SELECT
           steamid, name, runtimepro, date, startspeed,
@@ -142,7 +169,7 @@ export async function getLeaderboardRecordsFromCache(
           ? as wr_time
         FROM ck_playertimes
         WHERE mapname = ?
-        ORDER BY runtimepro ASC, date ASC, steamid ASC
+        ORDER BY ${recordsOrderBy('runtimepro', sort)}
         LIMIT ? OFFSET ?
       `, [localWrTime, validMapname, pageSize, offset]);
 
@@ -206,14 +233,15 @@ export async function getBonusRecordsFromCache(
   mapname: string,
   bonus: number,
   page: number,
-  pageSize: number
+  pageSize: number,
+  sort: RecordSort = DEFAULT_RECORD_SORT
 ): Promise<BonusRecordsResult> {
   const offset = (page - 1) * pageSize;
   const emptyPagination = { bonus, page, pageSize, offset, total: 0, totalPages: 0 };
 
   return mapCachedFetch<BonusRecordsResult>({
     mapname,
-    keySuffix: `bonuses:${bonus}:${page}:${pageSize}`,
+    keySuffix: `bonuses:${bonus}:${page}:${pageSize}${sortKeySuffix(sort)}`,
     ttl: BONUSES_CACHE_TTL,
     empty: { bonuses: [], pagination: emptyPagination },
     errorLabel: 'bonus records',
@@ -231,7 +259,7 @@ export async function getBonusRecordsFromCache(
           (SELECT MIN(runtime) FROM ck_bonus WHERE mapname = b.mapname AND zonegroup = b.zonegroup) as wr_time
         FROM ck_bonus b
         WHERE b.mapname = ? AND b.zonegroup = ?
-        ORDER BY b.runtime ASC, b.date ASC, b.steamid ASC
+        ORDER BY ${recordsOrderBy('runtime', sort)}
         LIMIT ? OFFSET ?
       `, [validMapname, bonus, pageSize, offset]);
 

@@ -31,7 +31,7 @@ interface RecordSearchOptions<T> {
 
 export interface RecordSearch<T> {
   query: string;
-  /** Settled query, for filtering already-loaded rows against the same text. */
+  /** Settled query, after the 400 ms debounce. */
   debouncedQuery: string;
   /** Long enough to be a search, so the tab shows server results, not its own rows. */
   active: boolean;

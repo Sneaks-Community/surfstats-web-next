@@ -82,6 +82,10 @@ export const HEATMAP_MAX_SESSIONS = 10000;
 
 export type SortDirection = 'asc' | 'desc';
 
+/** Map and bonus leaderboard columns, sorted by the records API; the stage tab sorts its top 100 in the browser. */
+export const RECORD_SORT_FIELDS = ['rank', 'player', 'time', 'speed', 'wrDiff', 'date'] as const;
+export type RecordSortField = (typeof RECORD_SORT_FIELDS)[number];
+
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || 'SurfStats';
 /** Homepage `<title>` and H1. */
 export const SITE_TITLE = process.env.NEXT_PUBLIC_SITE_TITLE || 'SurfStats - CS:GO Surf Community';

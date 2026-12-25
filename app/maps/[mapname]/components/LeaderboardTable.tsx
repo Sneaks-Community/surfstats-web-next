@@ -4,12 +4,12 @@ import Link from '@/components/Link';
 import Pagination from '@/components/Pagination';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import SortableTh from '@/components/SortableTh';
-import { formatTime, formatDate, formatTimeDiff, MIN_SEARCH_LENGTH, type SortDirection } from '@/lib/utils';
+import { formatTime, formatDate, formatTimeDiff, MIN_SEARCH_LENGTH, type RecordSortField, type SortDirection } from '@/lib/utils';
 import { useDisplayTz } from '@/lib/ClientConfigContext';
 import { validatePlayerName } from '@/lib/validators';
 import type { LoadError } from '@/hooks/useRecordSearch';
 
-export type SortField = 'rank' | 'player' | 'time' | 'speed' | 'wrDiff' | 'date';
+export type SortField = RecordSortField;
 
 /** One leaderboard line, whatever tab it came from. */
 export interface LeaderboardRow {
