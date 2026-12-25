@@ -14,7 +14,7 @@ vi.mock('../lib/logger', () => ({
   default: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const { sortCountries } = await import('../lib/country-cache');
+const { sortCountries, getPlayerOrderByClause } = await import('../lib/country-cache');
 type CountryRank = Parameters<typeof sortCountries>[0][number];
 
 /** Ranks are by points, so DE and FR share rank 2 the way the loader assigns them. */
@@ -62,5 +62,19 @@ describe('sortCountries', () => {
   // Ranks are assigned by points before caching, so a tie keeps its shared rank under any sort.
   it('keeps the points-derived rank when sorting by something else', () => {
     expect(sortCountries(RANKING, 'players', 'desc').map((r) => r.rank)).toEqual([2, 4, 1, 2]);
+  });
+});
+
+describe('getPlayerOrderByClause', () => {
+  it('puts never-seen players last in both directions', () => {
+    expect(getPlayerOrderByClause('lastseen', 'asc')).toBe('lastseen IS NULL, lastseen ASC, steamid DESC');
+    expect(getPlayerOrderByClause('lastseen', 'desc')).toBe('lastseen IS NULL, lastseen DESC, steamid DESC');
+  });
+
+  // Without a unique last key, tied rows can swap between page queries and repeat or vanish.
+  it('ends every sort with steamid', () => {
+    for (const sort of ['rank', 'player', 'points', 'maps'] as const) {
+      expect(getPlayerOrderByClause(sort, 'asc')).toMatch(/, steamid DESC$/);
+    }
   });
 });

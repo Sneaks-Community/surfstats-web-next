@@ -79,7 +79,7 @@ async function fetchPlayersInternal(
         WHERE points > 0
       ) ranked
       WHERE ranked.name LIKE ? OR ranked.steamid LIKE ?
-      ORDER BY ranked.points DESC
+      ORDER BY ranked.points DESC, ranked.steamid DESC
       LIMIT ? OFFSET ?
     `;
     params.push(`%${sanitizedSearch}%`, `%${sanitizedSearch}%`, limit, offset);
@@ -95,7 +95,7 @@ async function fetchPlayersInternal(
         FROM ck_playerrank
         WHERE points > 0
       ) ranked
-      ORDER BY ranked.points DESC
+      ORDER BY ranked.points DESC, ranked.steamid DESC
       LIMIT ? OFFSET ?
     `;
     params.push(limit, offset);
@@ -152,11 +152,13 @@ export async function warmPlayersListCache(pageCount: number): Promise<void> {
   const pageSize = ITEMS_PER_PAGE;
   const k = Math.max(1, pageCount) * pageSize;
 
+  // Same order as the read path, so tied players never repeat or vanish across pages; steamid DESC,
+  // not ASC, so a backward scan of the points index (PK as its suffix) serves it without a sort.
   const [rows] = await pool.query<PlayerRank[]>(
     `SELECT steamid, name, country, points, finishedmaps, lastseen
      FROM ck_playerrank
      WHERE points > 0
-     ORDER BY points DESC
+     ORDER BY points DESC, steamid DESC
      LIMIT ?`,
     [k]
   );
@@ -199,7 +201,7 @@ async function searchPlayersInternal(sanitizedQuery: string): Promise<PlayerSear
     SELECT steamid, name, points
     FROM ck_playerrank
     WHERE points > 0 AND (name LIKE ? OR steamid LIKE ?)
-    ORDER BY points DESC
+    ORDER BY points DESC, steamid DESC
     LIMIT 10
   `, [`%${sanitizedQuery}%`, `%${sanitizedQuery}%`]);
 

@@ -219,6 +219,16 @@ describe('getSteamProfilesFromCache', () => {
     for (const [entries] of cacheSetMany.mock.calls) expect(entries).toEqual([]);
   });
 
+  // lib/env.ts warns once at boot; a line here would repeat on every cache miss.
+  it('skips Steam without logging when no key is set', async () => {
+    delete process.env.STEAM_API_KEY;
+    await getSteamProfilesFromCache(['STEAM_1:0:12345']);
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
   // The key is in the query string, so a Next data-cache entry would persist it in .next/cache.
   it('opts out of the Next data cache so the key never lands on disk', async () => {
     process.env.STEAM_API_KEY = 'test-key';

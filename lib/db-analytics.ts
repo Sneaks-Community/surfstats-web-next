@@ -31,6 +31,7 @@ const analyticsPool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 5, // secondary DB, so a smaller pool
   queueLimit: 100,
+  connectTimeout: env.DB_CONNECT_TIMEOUT_MS,
   // Same as the main pool: SUM(duration) is a DECIMAL.
   decimalNumbers: true,
 });

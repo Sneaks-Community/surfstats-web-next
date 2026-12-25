@@ -281,7 +281,7 @@ export async function getCountryPlayerCount(countryCode: string): Promise<number
   );
 }
 
-function getPlayerOrderByClause(sort: PlayerSortKey, order: SortDirection): string {
+export function getPlayerOrderByClause(sort: PlayerSortKey, order: SortDirection): string {
   const columnMap: Record<PlayerSortKey, string> = {
     rank: '`rank`',
     player: 'name',
@@ -296,14 +296,7 @@ function getPlayerOrderByClause(sort: PlayerSortKey, order: SortDirection): stri
   // Name sorts by its own (case-insensitive) collation: `COLLATE utf8mb4_*` would error on the
   // latin1 `name` column some ckSurf schemas use.
 
-  // Never-seen players (NULL) sort last.
-  if (sort === 'lastseen') {
-    if (order === 'desc') {
-      return `${column} IS NULL, ${column} ${direction}`;
-    } else {
-      return `${column} IS NOT NULL, ${column} ${direction}`;
-    }
-  }
-  
-  return `${column} ${direction}`;
+  // Never-seen players (NULL) sort last either way; steamid keeps ties in a fixed order across pages.
+  const nullsLast = sort === 'lastseen' ? `${column} IS NULL, ` : '';
+  return `${nullsLast}${column} ${direction}, steamid DESC`;
 }

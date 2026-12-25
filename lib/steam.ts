@@ -66,10 +66,7 @@ async function fetchSteamPlayerData(steamId64s: string[]): Promise<SteamPlayer[]
   const startTime = Date.now();
   const apiKey = process.env.STEAM_API_KEY;
 
-  if (!apiKey) {
-    logger.error('[Steam API] STEAM_API_KEY not configured');
-    return null;
-  }
+  if (!apiKey) return null; // lib/env.ts warns once at boot
 
   if (steamId64s.length > STEAM_IDS_PER_REQUEST) {
     logger.error(`[Steam API] Refusing to request ${steamId64s.length} IDs in one call (max ${STEAM_IDS_PER_REQUEST}); caller must chunk`);
