@@ -47,6 +47,12 @@ describe('formatTime', () => {
     expect(formatTime(605.789)).toBe('10:05.789');
     expect(formatTime(3600)).toBe('60:00.000');
   });
+
+  it('carries a rounded-up second into the minute', () => {
+    expect(formatTime(59.9994)).toBe('0:59.999');
+    expect(formatTime(59.9999)).toBe('1:00.000');
+    expect(formatTime(3599.9999)).toBe('60:00.000');
+  });
 });
 
 describe('formatPlaytime', () => {
@@ -162,6 +168,7 @@ describe('wrDiff and formatTimeDiff', () => {
     expect(formatTimeDiff(70, 60)).toBe('+0:10.000');
     expect(formatTimeDiff(60, 60)).toBe('-');
     expect(formatTimeDiff(70, null)).toBe('-');
+    expect(formatTimeDiff(100.99996, 41)).toBe('+1:00.000');
   });
 });
 

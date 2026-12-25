@@ -51,8 +51,9 @@ export function formatDate(date: string | Date | null | undefined, timeZone: str
 
 /** Fractional seconds to `M:SS.mmm`, e.g. `1:23.456`. */
 export function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = (seconds % 60).toFixed(3);
+  const ms = Math.round(seconds * 1000); // round first so 59.9999 carries into the minute
+  const mins = Math.floor(ms / 60_000);
+  const secs = ((ms % 60_000) / 1000).toFixed(3);
   return `${mins}:${secs.padStart(6, '0')}`;
 }
 
