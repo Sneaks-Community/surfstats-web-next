@@ -42,6 +42,14 @@ The application is configured using environment variables. You can set these in 
 | `MYSQL_PASSWORD` | Yes | | MySQL password. |
 | `MYSQL_DATABASE` | Yes | | ckSurf database name (usually `cksurf`). |
 
+Give the app its own read-only account: it runs only `SELECT` (plus `SET SESSION` for the statement timeout) on both databases. Run `sql/player_analytics_setup.sql` with an admin account, not this one.
+
+```sql
+CREATE USER 'surfstats_web'@'APP_HOST' IDENTIFIED BY '...';
+GRANT SELECT ON cksurf.* TO 'surfstats_web'@'APP_HOST';
+GRANT SELECT ON player_analytics_surf.* TO 'surfstats_web'@'APP_HOST'; -- only with analytics
+```
+
 ### Cache (required)
 
 | Env var | Required | Default | Description |
@@ -112,7 +120,7 @@ Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate
 | `DB_MAX_QUEUED_EXPENSIVE` | No | 2x the above | Max callers queued for one of those slots; past it the request is shed with a 503. |
 | `DB_CONNECTION_LIMIT` | No | `20` | Max pool connections. |
 | `DB_QUEUE_LIMIT` | No | `100` | Max queued connection requests; `0` = unlimited. |
-| `DB_CONNECT_TIMEOUT_MS` | No | `5000` | Initial connection timeout in ms. |
+| `DB_CONNECT_TIMEOUT_MS` | No | `5000` | Initial connection timeout in ms, for both databases. |
 | `DB_STATEMENT_TIMEOUT_MS` | No | `8000` | Server-side cap per statement (`max_statement_time` on MariaDB, `max_execution_time` on MySQL); `0` disables. Also bounds the [expensive-query queue](lib/db-semaphore.ts), where a waiter sits behind at most two of these. |
 | `PLAYERS_LIST_WARM_PAGES` | No | `10` | Leading players-list pages kept cache-hot. |
 | `PLAYERS_LIST_WARM_INTERVAL_MS` | No | `300000` | How often to refresh them, in ms. |
@@ -165,10 +173,10 @@ The easiest way to run the application is using the provided Docker Compose conf
 1. Clone the repository.
 2. Copy `docker-compose.yml.example` to `docker-compose.yml` and `.env.example` to `.env`, then fill in your database credentials, server list, and a `VALKEY_PASSWORD`.
 3. Point `VALKEY_URL` at the Valkey service (`redis://valkey:6379`). It is not published to the host.
-4. Run the following command to build and start the containers in the background:
+4. Start the containers in the background:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 The application listens on port 3000. Put your reverse proxy in front of it (see [Requirements](#requirements)) rather than exposing that port publicly.
@@ -188,3 +196,30 @@ If you prefer to run the application directly using Node.js:
    npm run dev
    ```
 5. Open `http://localhost:3000` in your browser.
+
+## Running in production
+
+### Upgrades and rollback
+
+An image is published to `ghcr.io/sneaks-community/surfstats-web-next` only after the dependency audit, lint, typecheck and tests pass on the commit it is built from.
+
+| Tag | Contents |
+| --- | --- |
+| `X.Y.Z`, `latest` | A release. The newest one is rebuilt weekly with base-image security fixes, so its tags move while the app code stays the same. |
+| `dev` | The latest commit on `main`, unreleased. |
+
+Since tags move, deploy by digest and keep the previous one as the known-good image. Read the digest of the image you run:
+
+```bash
+docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/sneaks-community/surfstats-web-next:X.Y.Z
+```
+
+To upgrade, record the current digest, set `image:` to the new release pinned as `X.Y.Z@sha256:<digest>`, then run `docker compose pull && docker compose up -d`. To roll back, set `image:` back to the known-good digest and run `docker compose up -d`.
+
+### Secrets
+
+The secrets are `MYSQL_PASSWORD`, `ANALYTICS_MYSQL_PASSWORD`, `VALKEY_PASSWORD` and `STEAM_API_KEY`, all in `.env`. They are read at startup: to rotate one, change it at its source, update `.env` and run `docker compose up -d`, which recreates the containers whose configuration changed (both, for `VALKEY_PASSWORD`).
+
+### Logs
+
+Logs are JSON on stdout. No log line prints a password or the Steam key (it is redacted from errors), and query logs show SQL with placeholders, not values; rate-limit blocks do log the client IP and referer. The example compose file keeps at most 5 files of 10 MB for the app; set retention to match your privacy policy.
