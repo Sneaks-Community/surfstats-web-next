@@ -36,7 +36,7 @@ describe('generateThemeStyles', () => {
   it('applies valid families', async () => {
     const css = await styles({ THEME_PRIMARY: 'blue', THEME_DARK_BACKGROUND: 'slate' });
 
-    expect(css).toContain('--color-primary: #3b82f6');
+    expect(css).toContain('--color-primary-500: #3b82f6');
     expect(css).not.toContain('undefined');
   });
 
@@ -52,6 +52,40 @@ describe('generateThemeStyles', () => {
   it('lets a per-scheme override win over the shared family', async () => {
     const css = await styles({ THEME_PRIMARY: 'blue', THEME_DARK_PRIMARY: 'rose' });
 
-    expect(css).toContain('--color-primary: #f43f5e');
+    expect(css).toContain('--color-primary-500: #f43f5e');
+  });
+});
+
+/** One theme block's custom properties, by name. */
+function vars(css: string, theme: 'Dark' | 'Light'): Record<string, string> {
+  const block = css.split(`/* ${theme} theme`)[1].split('}')[0];
+  return Object.fromEntries([...block.matchAll(/--color-([\w-]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+}
+
+// Families and backgrounds come from env, so AA has to hold for every pair, not just the default.
+describe('accessible accent and placeholder colors', () => {
+  it('reach 4.5:1 for every family on every background, in both themes', async () => {
+    const { COLOR_FAMILIES, BACKGROUND_FAMILIES, contrastRatio } = await import('../lib/theme-config');
+    for (const family of COLOR_FAMILIES) {
+      for (const background of BACKGROUND_FAMILIES) {
+        const css = await styles({ THEME_PRIMARY: family, THEME_LIGHT_BACKGROUND: background, THEME_DARK_BACKGROUND: background });
+        for (const theme of ['Dark', 'Light'] as const) {
+          const v = vars(css, theme);
+          const label = `${family} on ${background}, ${theme}`;
+          for (const surface of [v.background, v.surface, v['surface-hover']]) {
+            expect(contrastRatio(v.primary, surface), `${label}: text-primary`).toBeGreaterThanOrEqual(4.5);
+            expect(contrastRatio(v['text-placeholder'], surface), `${label}: placeholder`).toBeGreaterThanOrEqual(4.5);
+          }
+          expect(contrastRatio(v['on-primary'], v.primary), `${label}: text on bg-primary`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('keeps shade 500 where it already passes', async () => {
+    const css = await styles({ THEME_PRIMARY: 'emerald' });
+
+    expect(vars(css, 'Dark').primary).toBe('#10b981');
+    expect(vars(css, 'Light').primary).toBe('#065f46');
   });
 });

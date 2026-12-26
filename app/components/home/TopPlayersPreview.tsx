@@ -13,11 +13,11 @@ export interface TopPlayerEntry {
   avatar: string | null;
 }
 
-// Podium medal tones are a universal convention, hence not theme tokens.
+// Podium medal tones are a universal convention, hence not theme tokens; darker shades in light.
 function rankChipClass(rank: number): string {
-  if (rank === 1) return 'bg-amber-400/15 text-amber-400';
-  if (rank === 2) return 'bg-zinc-300/15 text-zinc-300';
-  if (rank === 3) return 'bg-orange-400/15 text-orange-400';
+  if (rank === 1) return 'bg-amber-400/15 text-amber-800 dark:text-amber-400';
+  if (rank === 2) return 'bg-zinc-300/15 text-zinc-600 dark:text-zinc-300';
+  if (rank === 3) return 'bg-orange-400/15 text-orange-800 dark:text-orange-400';
   return 'bg-surface-hover text-text-muted';
 }
 

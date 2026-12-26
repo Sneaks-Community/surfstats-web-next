@@ -315,7 +315,7 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
           <div className="flex items-center gap-3 text-xs text-text-muted">
             <span>Avg: <span className="text-text font-medium">{summaryStats.avgWR.toFixed(1)}%</span></span>
             <span>Best: <span className="text-text font-medium">{summaryStats.bestWR.toFixed(1)}%</span></span>
-            <span>Trend: <span className={`font-medium ${summaryStats.trend >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+            <span>Trend: <span className={`font-medium ${summaryStats.trend >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
               {summaryStats.trend >= 0 ? '↑' : '↓'} {Math.abs(summaryStats.trend).toFixed(1)}%
             </span></span>
           </div>

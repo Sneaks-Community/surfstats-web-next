@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `dark:` follows the theme the site applied, not the OS; no class (no JS) means the dark default. */
+@custom-variant dark (&:where(html:not(.light), html:not(.light) *));
+
 /* Tailwind tokens over CSS vars whose values lib/theme-config.ts injects from env. */
 @theme {
   --color-primary: var(--color-primary);
@@ -14,6 +17,7 @@
   --color-primary-800: var(--color-primary-800);
   --color-primary-900: var(--color-primary-900);
   --color-primary-950: var(--color-primary-950);
+  --color-on-primary: var(--color-on-primary);
   
   --color-secondary: var(--color-secondary);
   --color-secondary-50: var(--color-secondary-50);
@@ -130,8 +134,9 @@
   animation: ticker-scroll var(--ticker-duration, 60s) linear infinite;
   will-change: transform;
 }
-/* Paused on hover so readers can follow or click an item. */
-.ticker-viewport:hover .ticker-track {
+/* Paused on hover or keyboard focus so readers can follow or activate an item. */
+.ticker-viewport:hover .ticker-track,
+.ticker-viewport:focus-within .ticker-track {
   animation-play-state: paused;
 }
 /* Reduced motion: no slide (the global rule would jump it to the end, hiding the first copy);

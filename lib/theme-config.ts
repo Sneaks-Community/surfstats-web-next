@@ -148,10 +148,42 @@ export function getThemeConfig() {
 
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
-/** `--color-<name>` (shade 500) plus one variable per shade. */
-function scaleVars(name: string, palette: Record<string, string>): string {
+const channel = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+function luminance(hex: string): number {
+  const [r, g, b] = rgb(hex).map(channel);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio of two `#rrggbb` colors. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** `fg` at `alpha` over `bg`, as `bg-primary/10` renders. */
+function tint(fg: string, bg: string, alpha: number): string {
+  const [f, b] = [rgb(fg), rgb(bg)];
+  return `#${f.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** First of `shades` readable as text (4.5:1) on every background and on its own 10% tint over
+ * each, so `text-primary` passes AA for any configured family; the last shade if none does. */
+function readableShade(palette: Record<string, string>, shades: number[], backgrounds: string[]): string {
+  const passes = (hex: string) =>
+    backgrounds.every((bg) => contrastRatio(hex, bg) >= 4.5 && contrastRatio(hex, tint(hex, bg, 0.1)) >= 4.5);
+  return palette[shades.find((shade) => passes(palette[shade])) ?? shades[shades.length - 1]];
+}
+
+/** White or `dark`, whichever reads better on a `bg-primary` fill. */
+const onFill = (fill: string, dark: string) =>
+  contrastRatio('#ffffff', fill) >= contrastRatio(dark, fill) ? '#ffffff' : dark;
+
+/** `--color-<name>` (the readable accent shade) plus one variable per shade. */
+function scaleVars(name: string, palette: Record<string, string>, accent: string): string {
   return [
-    `  --color-${name}: ${palette[500]};`,
+    `  --color-${name}: ${accent};`,
     ...SHADES.map((shade) => `  --color-${name}-${shade}: ${palette[shade]};`),
   ].join('\n');
 }
@@ -167,14 +199,23 @@ export function generateThemeStyles(): string {
   const primaryLight = colorPalettes[config.light.primary];
   const secondaryLight = colorPalettes[config.light.secondary];
   const bgLight = backgroundPalettes[config.light.background];
+
+  // Background, surface and surface-hover: where accent and placeholder text sits.
+  const surfacesDark = [bgDark[950], bgDark[900], bgDark[800]];
+  const surfacesLight = [bgLight[50], bgLight[100], bgLight[200]];
+  const darkShades = [500, 400, 300, 200];
+  const lightShades = [500, 600, 700, 800, 900];
+  const accentDark = readableShade(primaryDark, darkShades, surfacesDark);
+  const accentLight = readableShade(primaryLight, lightShades, surfacesLight);
   
   return `
 /* Dark theme (default) */
 :root, .dark {
   color-scheme: dark;
-${scaleVars('primary', primaryDark)}
+${scaleVars('primary', primaryDark, accentDark)}
+  --color-on-primary: ${onFill(accentDark, bgDark[950])};
   
-${scaleVars('secondary', secondaryDark)}
+${scaleVars('secondary', secondaryDark, readableShade(secondaryDark, darkShades, surfacesDark))}
   
   --color-background: ${bgDark[950]};
   --color-background-secondary: ${bgDark[900]};
@@ -186,19 +227,20 @@ ${scaleVars('secondary', secondaryDark)}
   
   --color-border: ${bgDark[800]};
   --color-border-hover: ${bgDark[700]};
-  --color-border-focus: ${primaryDark[500]};
+  --color-border-focus: ${accentDark};
   
   --color-text: ${bgDark[50]};
   --color-text-muted: ${bgDark[400]};
-  --color-text-placeholder: ${bgDark[500]};
+  --color-text-placeholder: ${readableShade(bgDark, [500, 400, 300], surfacesDark)};
 }
 
 /* Light theme */
 .light {
   color-scheme: light;
-${scaleVars('primary', primaryLight)}
+${scaleVars('primary', primaryLight, accentLight)}
+  --color-on-primary: ${onFill(accentLight, bgLight[950])};
   
-${scaleVars('secondary', secondaryLight)}
+${scaleVars('secondary', secondaryLight, readableShade(secondaryLight, lightShades, surfacesLight))}
   
   --color-background: ${bgLight[50]};
   --color-background-secondary: ${bgLight[100]};
@@ -210,11 +252,11 @@ ${scaleVars('secondary', secondaryLight)}
   
   --color-border: ${bgLight[200]};
   --color-border-hover: ${bgLight[300]};
-  --color-border-focus: ${primaryLight[500]};
+  --color-border-focus: ${accentLight};
   
   --color-text: ${bgLight[900]};
   --color-text-muted: ${bgLight[600]};
-  --color-text-placeholder: ${bgLight[400]};
+  --color-text-placeholder: ${readableShade(bgLight, [400, 500, 600], surfacesLight)};
 }
 
 /* Paint the base background from this inline <style> so a hard

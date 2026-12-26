@@ -1,7 +1,7 @@
 'use client';
 
 import Link from '@/components/Link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Activity, Search, Menu, X, ChevronDown } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -26,7 +26,28 @@ export function Navigation({ siteName }: { siteName: string }) {
   const [mobilePlayersExpanded, setMobilePlayersExpanded] = useState(false);
   // Hover alone would keep the panel open after a child click, since the pointer is still on it
   const [dropdownDismissed, setDropdownDismissed] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
+
+  // Escape closes the open mobile menu and hands focus back to its button.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMobileMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
+  // Escape hides the Players panel; focus moves to its parent link first, since hiding the panel
+  // would drop focus from a child link.
+  const dismissPanelOnEscape = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Escape') return;
+    (e.currentTarget.closest('.group')?.querySelector('a') as HTMLElement | null)?.focus();
+    setDropdownDismissed(true);
+  };
 
   const isActive = (href: string) => {
     return pathname === href;
@@ -57,6 +78,7 @@ export function Navigation({ siteName }: { siteName: string }) {
                         href={link.href}
                         onMouseEnter={() => setDropdownDismissed(false)}
                         onFocus={() => setDropdownDismissed(false)}
+                        onKeyDown={dismissPanelOnEscape}
                         className={`inline-flex items-center gap-1 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                           isParentActive(link.href)
                             ? 'text-text bg-surface-hover'
@@ -79,6 +101,7 @@ export function Navigation({ siteName }: { siteName: string }) {
                               key={child.href}
                               href={child.href}
                               onClick={() => setDropdownDismissed(true)}
+                              onKeyDown={dismissPanelOnEscape}
                               aria-current={isActive(child.href) ? 'page' : undefined}
                               className={`block px-4 py-2 text-sm transition-colors ${
                                 isActive(child.href)
@@ -119,6 +142,7 @@ export function Navigation({ siteName }: { siteName: string }) {
           <div className="lg:hidden flex items-center gap-2">
             <ThemeToggle />
             <button
+              ref={menuButtonRef}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="text-text-muted hover:text-text p-2 rounded-md transition-colors"
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
@@ -145,6 +169,7 @@ export function Navigation({ siteName }: { siteName: string }) {
                   <div key={link.href} className="space-y-1">
                     <button
                       onClick={() => setMobilePlayersExpanded(!mobilePlayersExpanded)}
+                      aria-expanded={mobilePlayersExpanded}
                       className="w-full flex items-center justify-between text-text-muted px-3 py-2 text-base font-medium hover:bg-surface-hover rounded-md transition-colors"
                     >
                       {link.label}

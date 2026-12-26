@@ -156,8 +156,8 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
         <h3 className="text-sm font-semibold text-text">Tier Distribution</h3>
         {summaryInfo && (
           <div className="flex items-center gap-2 text-xs text-text-muted">
-            <span className="text-yellow-500">L:{summaryInfo.totalLinear}</span>
-            <span className="text-purple-500">S:{summaryInfo.totalStaged}</span>
+            <span className="text-yellow-800 dark:text-yellow-500">L:{summaryInfo.totalLinear}</span>
+            <span className="text-purple-700 dark:text-purple-400">S:{summaryInfo.totalStaged}</span>
           </div>
         )}
       </div>

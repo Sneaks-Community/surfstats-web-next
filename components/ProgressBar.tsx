@@ -17,7 +17,7 @@ export default function ProgressBar({ label, current, total, color }: ProgressBa
   return (
     <div className="flex items-center gap-3">
       <span className="text-sm font-medium text-text-muted w-10 flex-shrink-0">{label}</span>
-      <div className="flex-1 h-4 bg-surface-active rounded overflow-hidden relative">
+      <div className="flex-1 h-4 bg-surface-active rounded overflow-hidden">
         <div
           className={`h-full ${colorClasses[color]} rounded animate-barber-pole`}
           style={{
@@ -27,10 +27,8 @@ export default function ProgressBar({ label, current, total, color }: ProgressBa
             backgroundSize: '40px 40px',
           }}
         />
-        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow-md">
-          {percentage}%
-        </span>
       </div>
+      <span className="text-xs font-bold text-text w-9 text-right flex-shrink-0 tabular-nums">{percentage}%</span>
       <span className="text-sm text-text-muted w-24 text-right flex-shrink-0 whitespace-nowrap tabular-nums">{current.toLocaleString()} / {total.toLocaleString()}</span>
     </div>
   );

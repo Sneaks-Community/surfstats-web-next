@@ -344,7 +344,7 @@ export default function MapRecordsTabs({
   const tabButtonClass = (isActive: boolean) =>
     `px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-2 ${
       isActive
-        ? 'bg-primary-600 text-white'
+        ? 'bg-primary text-on-primary'
         : 'bg-surface-hover text-text-muted hover:bg-surface-hover/70 hover:text-text'
     }`;
 
@@ -431,7 +431,7 @@ export default function MapRecordsTabs({
                 }}
                 className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
                   selectedStage === stageNum
-                    ? 'bg-orange-600 text-white'
+                    ? 'bg-orange-700 text-white'
                     : 'bg-surface-hover text-text-muted hover:bg-surface-hover/70 hover:text-text'
                 }`}
               >

@@ -98,7 +98,7 @@ export default function Pagination({
   const renderPageNumber = (page: number) => {
     const commonClasses = `min-w-[2.5rem] h-9 px-2 rounded-md border text-sm font-medium transition-colors flex items-center justify-center ${
       currentPage === page
-        ? 'bg-primary/20 border-primary text-primary'
+        ? 'bg-primary/10 border-primary text-primary'
         : 'border-border text-text-muted hover:bg-surface-hover hover:border-primary/50'
     }`;
 
@@ -107,6 +107,7 @@ export default function Pagination({
         <button
           key={page}
           onClick={() => handlePageChange(page)}
+          aria-current={currentPage === page ? 'page' : undefined}
           className={commonClasses}
         >
           {page}
@@ -121,6 +122,7 @@ export default function Pagination({
         href={href}
         scroll={false}
         onClick={(e) => handleNavClick(e, href)}
+        aria-current={currentPage === page ? 'page' : undefined}
         className={commonClasses}
       >
         {page}

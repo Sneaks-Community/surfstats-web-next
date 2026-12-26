@@ -16,7 +16,7 @@ export default function Error({ retry }: { retry: () => void }) {
         <button
           type="button"
           onClick={retry} // re-fetches; reset() would re-render the failed payload
-          className="inline-block px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-md transition-colors"
+          className="inline-block px-4 py-2 bg-primary hover:opacity-90 text-on-primary rounded-md transition-opacity"
         >
           Try Again
         </button>

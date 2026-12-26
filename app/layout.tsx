@@ -76,8 +76,11 @@ export default async function RootLayout({children}: {children: React.ReactNode}
       <body className="bg-gradient-radial grid-pattern bg-background text-text min-h-screen flex flex-col antialiased" suppressHydrationWarning>
         <ThemeProvider>
           <ClientConfigProvider mapImagesUrl={mapImagesUrl} displayTz={displayTz}>
+            <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-on-primary">
+              Skip to content
+            </a>
             <Navigation siteName={SITE_NAME} />
-            <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 glow-effect">
+            <main id="main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 glow-effect">
               {children}
             </main>
           <footer className="bg-background-secondary border-t border-border mt-auto relative">

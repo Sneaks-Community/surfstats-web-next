@@ -12,7 +12,7 @@ export default function NotFound() {
       <div className="mt-6 flex items-center justify-center gap-3">
         <Link
           href="/players"
-          className="inline-block px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-md transition-colors"
+          className="inline-block px-4 py-2 bg-primary hover:opacity-90 text-on-primary rounded-md transition-opacity"
         >
           Browse Players
         </Link>

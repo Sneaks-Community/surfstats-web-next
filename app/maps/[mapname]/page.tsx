@@ -187,15 +187,15 @@ export default async function MapProfilePage({
             <div className="flex flex-wrap items-center gap-3 mb-3">
               <TierBadge tier={map.tier} variant="full" className="rounded-full" />
               {isStagedMap(map) ? (
-                <span className="px-3 py-1 bg-orange-500/20 text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <Layers className="h-3 w-3" /> {map.stages} Stages
                 </span>
               ) : map.checkpoints > 0 ? (
-                <span className="px-3 py-1 bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <MapIcon className="h-3 w-3" /> {map.checkpoints} Checkpoints
                 </span>
               ) : (
-                <span className="px-3 py-1 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <MapIcon className="h-3 w-3" /> Linear
                 </span>
               )}

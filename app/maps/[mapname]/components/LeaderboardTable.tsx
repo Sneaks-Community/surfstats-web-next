@@ -28,11 +28,11 @@ const RankBadge = ({ rank }: { rank: number }) => (
   <span
     className={`inline-flex items-center justify-center h-8 w-8 rounded-full font-bold text-sm ${
       rank === 1
-        ? 'bg-yellow-500/20 text-yellow-500 border border-yellow-500/30'
+        ? 'bg-yellow-500/20 text-yellow-800 dark:text-yellow-500 border border-yellow-500/30'
         : rank === 2
-        ? 'bg-zinc-300/20 text-zinc-300 border border-zinc-300/30'
+        ? 'bg-zinc-300/20 text-zinc-600 dark:text-zinc-300 border border-zinc-300/30'
         : rank === 3
-        ? 'bg-amber-700/20 text-amber-600 border border-amber-700/30'
+        ? 'bg-amber-700/20 text-amber-800 dark:text-amber-600 border border-amber-700/30'
         : 'text-text-placeholder'
     }`}
   >
@@ -60,7 +60,7 @@ const RecordRow = ({ row }: { row: LeaderboardRow }) => {
       <span className="font-mono text-lg font-medium text-text">{formatTime(row.time)}</span>
     </td>
     <td className="px-2 sm:px-4 py-2 whitespace-nowrap text-right">
-      <span className={`font-mono text-lg font-medium ${row.rank === 1 ? 'text-green-400' : 'text-yellow-400'}`}>
+      <span className={`font-mono text-lg font-medium ${row.rank === 1 ? 'text-green-800 dark:text-green-400' : 'text-yellow-800 dark:text-yellow-400'}`}>
         {formatTimeDiff(row.time, row.wr_time)}
       </span>
     </td>

@@ -118,18 +118,19 @@ function MapFiltersForm({
             onChange={(e) => setSearch(e.target.value)}
             className="block w-full pl-10 pr-3 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text placeholder-text-placeholder focus:outline-none focus:bg-surface-hover focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors"
             placeholder="Search maps..."
+            aria-label="Search maps"
           />
         </div>
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="px-4 py-2 bg-surface-hover hover:bg-surface-active text-text-muted text-sm font-medium rounded-md transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+          className="px-4 py-2 bg-surface-hover hover:bg-surface-active text-text-muted hover:text-text text-sm font-medium rounded-md transition-colors inline-flex items-center gap-2 whitespace-nowrap"
           aria-expanded={isExpanded}
           aria-controls="advanced-filters"
         >
           <span>More Filters</span>
           {advancedFiltersCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full bg-primary/20 text-primary">
+            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full bg-primary/10 text-primary">
               {advancedFiltersCount}
             </span>
           )}
@@ -158,11 +159,13 @@ function MapFiltersForm({
               onChange={(e) => setMapper(e.target.value)}
               className="block w-full pl-10 pr-3 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text placeholder-text-placeholder focus:outline-none focus:bg-surface-hover focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors"
               placeholder="Search by mapper..."
+              aria-label="Search by mapper"
             />
           </div>
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
+            aria-label="Map type"
             className="block w-full sm:w-32 pl-3 pr-10 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text focus:outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors"
           >
             <option value="all">All Types</option>
@@ -172,6 +175,7 @@ function MapFiltersForm({
           <select
             value={bonuses}
             onChange={(e) => setBonuses(e.target.value)}
+            aria-label="Number of bonuses"
             className="block w-full sm:w-38 pl-3 pr-10 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text focus:outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors"
           >
             <option value="all">All Bonuses</option>
@@ -189,9 +193,10 @@ function MapFiltersForm({
               key={tier.tier}
               type="button"
               onClick={() => toggleTier(tier.tier)}
+              aria-pressed={selectedTiers.includes(tier.tier)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] min-w-[44px] rounded-md text-sm font-medium cursor-pointer transition-colors ${
                 selectedTiers.includes(tier.tier)
-                  ? 'bg-primary/20 text-primary border border-primary/50'
+                  ? 'bg-primary/10 text-primary border border-primary/50'
                   : 'bg-surface-hover text-text-muted border border-border hover:border-border-hover'
               }`}
             >
@@ -207,7 +212,7 @@ function MapFiltersForm({
               type="button"
               onClick={clearFilters}
               disabled={isPending}
-              className="px-4 py-2 bg-surface-hover hover:bg-surface-active disabled:bg-surface-hover/50 text-text-muted text-sm font-medium rounded-md transition-colors inline-flex items-center gap-2"
+              className="px-4 py-2 bg-surface-hover hover:bg-surface-active disabled:bg-surface-hover/50 text-text-muted hover:text-text text-sm font-medium rounded-md transition-colors inline-flex items-center gap-2"
             >
               <X className="h-4 w-4" />
               Clear Filters
