@@ -15,6 +15,8 @@ export interface BackgroundRefreshConfig {
   task: (ctx: { startup: boolean }) => Promise<void>;
   /** Appended to the "started" log line (e.g. page counts). */
   startupDetail?: string;
+  /** After a failed run, run again this soon (ms) rather than wait out the interval. */
+  retryMs?: number;
 }
 
 export interface BackgroundRefresh {
@@ -41,8 +43,10 @@ export function createBackgroundRefresh({
   intervalMs,
   task,
   startupDetail,
+  retryMs,
 }: BackgroundRefreshConfig): BackgroundRefresh {
   let running = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   const runTask = async (startup: boolean): Promise<void> => {
     // Don't stack sweeps: a slow run compounds DB load exactly when the DB is slow.
@@ -51,10 +55,16 @@ export function createBackgroundRefresh({
       return;
     }
     running = true;
+    clearTimeout(retryTimer);
     try {
       await task({ startup });
     } catch (error) {
-      logger.error(`[${name}] Background refresh failed: ${getErrorMessage(error)}`);
+      // Same `startup`, so a retried boot run still skips keys that are already fresh.
+      const retrying = Boolean(retryMs) && timers.has(name);
+      if (retrying) retryTimer = setTimeout(() => void runTask(startup), retryMs);
+      logger.error(
+        `[${name}] Background refresh failed: ${getErrorMessage(error)}${retrying ? `; retrying in ${retryMs}ms` : ''}`
+      );
     } finally {
       running = false;
     }
@@ -86,6 +96,7 @@ export function createBackgroundRefresh({
   };
 
   const stop = (): void => {
+    clearTimeout(retryTimer);
     const timer = timers.get(name);
     timers.delete(name);
     if (timer && timer !== 'once') {

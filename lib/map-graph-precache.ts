@@ -17,6 +17,8 @@ import { createBackgroundRefresh } from './background-refresh';
 const BATCH_SIZE = 20;
 const BATCH_DELAY_MS = 1_000;
 const REFRESH_INTERVAL_MS = 86400_000; // 24 hours
+// A sweep aborts when the cache drops; waiting a day would leave every chart computed on visit.
+const RETRY_MS = 60_000;
 const MAX_CONCURRENT = 2;
 
 /**
@@ -72,7 +74,8 @@ const { start: startMapGraphPrecache } = createBackgroundRefresh({
   name: 'MapGraphPrecache',
   intervalMs: REFRESH_INTERVAL_MS,
   task: ({ startup }) => precacheAllMapGraphs(startup),
-  startupDetail: `every ${REFRESH_INTERVAL_MS / 3600_000}h`,
+  retryMs: RETRY_MS,
+  startupDetail: `every ${REFRESH_INTERVAL_MS / 3600_000}h, retried after ${RETRY_MS / 1000}s if it fails`,
 });
 
 /** Non-blocking: the first sweep runs in the background, then every 24 hours. */

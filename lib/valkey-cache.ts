@@ -6,7 +6,13 @@ import { getErrorMessage } from './errors';
 // A failing-but-connected cache fails reads closed or leaves misses uncached, so it
 // must be logged, but per-call would be one line per query.
 const FAILURE_LOG_WINDOW_MS = 60_000;
-const failures = new Map<string, { nextLogAt: number; suppressed: number }>();
+
+// On globalThis: Next evaluates lib modules once per bundle, and each copy throttling on its own
+// would log the same failure once per copy.
+const globalForCache = globalThis as unknown as {
+  __surfstatsCacheFailures?: Map<string, { nextLogAt: number; suppressed: number }>;
+};
+const failures = (globalForCache.__surfstatsCacheFailures ??= new Map());
 
 /** Valkey replies lead with a code (OOM, READONLY); client errors only have a class name. */
 function failureKind(error: unknown): string {

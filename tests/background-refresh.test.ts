@@ -100,4 +100,34 @@ describe('createBackgroundRefresh', () => {
     expect(task).toHaveBeenCalledTimes(3);
     expect(logger.error.mock.calls[0][0]).toContain('Background refresh failed');
   });
+
+  // The graph sweep runs daily; without a retry, one failed boot run leaves charts cold for a day.
+  it('retries a failed run with the same startup flag until it succeeds', async () => {
+    const task = vi.fn()
+      .mockRejectedValueOnce(new Error('Cache unavailable'))
+      .mockRejectedValueOnce(new Error('Cache unavailable'))
+      .mockResolvedValue(undefined);
+    createBackgroundRefresh({ name: 'retry-case', intervalMs: 86_400_000, task, retryMs: 60_000 }).start();
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(task).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(task).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(task).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(task).toHaveBeenCalledTimes(3);
+    expect(task.mock.calls.map(([ctx]) => (ctx as { startup: boolean }).startup)).toEqual([true, true, true]);
+  });
+
+  it('cancels a pending retry on stop', async () => {
+    const task = vi.fn().mockRejectedValue(new Error('Cache unavailable'));
+    const refresh = createBackgroundRefresh({ name: 'retry-stop-case', intervalMs: 86_400_000, task, retryMs: 60_000 });
+    refresh.start();
+
+    await vi.advanceTimersByTimeAsync(0);
+    refresh.stop();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(task).toHaveBeenCalledTimes(1);
+  });
 });

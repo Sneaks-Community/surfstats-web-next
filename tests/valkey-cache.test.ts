@@ -22,9 +22,10 @@ vi.mock('../lib/logger', () => ({
 
 const { default: logger } = await import('../lib/logger');
 
-// The throttle state is module-level, so each case needs a fresh module.
+// The throttle state lives on globalThis, so each case clears it and loads a fresh module.
 async function load() {
   vi.resetModules();
+  delete (globalThis as { __surfstatsCacheFailures?: unknown }).__surfstatsCacheFailures;
   return import('../lib/valkey-cache');
 }
 
@@ -52,6 +53,18 @@ describe('cache failure logging', () => {
     await cacheGet('k');
     expect(logger.warn).toHaveBeenCalledTimes(2);
     expect(vi.mocked(logger.warn).mock.calls[1][0]).toMatch(/\+4 more in the last 60s/);
+  });
+
+  // Next loads lib modules once per bundle; a throttle per copy logged each failure once per copy.
+  it('shares one throttle across module copies', async () => {
+    const first = await load();
+    vi.resetModules();
+    const second = await import('../lib/valkey-cache');
+    get.mockRejectedValue(new Error("OOM command not allowed when used memory > 'maxmemory'."));
+
+    await first.cacheGet('k');
+    await second.cacheGet('k');
+    expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 
   it('does not let one kind suppress another', async () => {
