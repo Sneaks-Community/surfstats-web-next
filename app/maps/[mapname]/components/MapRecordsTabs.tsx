@@ -56,7 +56,7 @@ interface SortableRecord {
   wr_time: number | null;
 }
 
-/** The stage tab's browser sort of its top 100, in the order the API gives map and bonus pages. */
+/** Browser sort for rows already loaded (stage top 100, search results); ties keep rank order. */
 function compareRecords<T extends SortableRecord>(
   field: SortField,
   time: (record: T) => number
@@ -78,6 +78,18 @@ function compareRecords<T extends SortableRecord>(
         return a.rank - b.rank;
     }
   };
+}
+
+/** {@link compareRecords} plus the API's rule that runs with no speed data (-1) go last either way. */
+function sortRows<T extends SortableRecord>(
+  rows: T[],
+  field: SortField,
+  dir: SortDirection,
+  time: (record: T) => number
+): T[] {
+  const sorted = sortRecords(rows, dir, compareRecords(field, time));
+  if (field !== 'speed') return sorted;
+  return [...sorted.filter((r) => r.startspeed !== -1), ...sorted.filter((r) => r.startspeed === -1)];
 }
 
 const toMapRow = (r: MapRecord): LeaderboardRow => ({
@@ -156,18 +168,21 @@ export default function MapRecordsTabs({
     url: (q) => `/api/maps/${mapname}/records?q=${encodeURIComponent(q)}`,
     rowsKey: 'records',
     label: 'MapRecordsTabs',
+    order: (rows) => sortRows(rows, sortField, sortDirection, (r) => r.runtimepro),
   });
   const bonusSearch = useRecordSearch<BonusRecord>({
     initialQuery: searchParams.get('bq') ?? '',
     url: (q) => `/api/maps/${mapname}/bonuses?bonus=${selectedBonus}&q=${encodeURIComponent(q)}`,
     rowsKey: 'records',
     label: 'MapRecordsTabs bonus',
+    order: (rows) => sortRows(rows, sortField, sortDirection, (r) => r.runtime),
   });
   const stageSearch = useRecordSearch<StageRecord>({
     initialQuery: searchParams.get('sq') ?? '',
     url: (q) => `/api/maps/${mapname}/stages?stage=${selectedStage}&q=${encodeURIComponent(q)}`,
     rowsKey: 'stages',
     label: 'MapRecordsTabs stage',
+    order: (rows) => sortRows(rows, sortField, sortDirection, (r) => r.runtime),
   });
 
   // Rank ascending sends no sort params, so those requests keep their original cache keys.
@@ -299,6 +314,8 @@ export default function MapRecordsTabs({
     // A new order starts over: page N of the old order is an unrelated slice of the new one.
     setLeaderboardPage(1);
     setBonusPage(1);
+    mapSearch.setPage(1);
+    bonusSearch.setPage(1);
   };
 
   const handleStageSort = (field: SortField) => {
@@ -309,16 +326,15 @@ export default function MapRecordsTabs({
       setSortDirection('asc');
     }
     setStagePage(1);
+    stageSearch.setPage(1);
   };
 
-  const sortedStageRecords = useMemo(() => {
-    const sorted = sortRecords(allStageRecords, sortDirection, compareRecords(sortField, (r) => r.runtime));
-    if (sortField !== 'speed') return sorted;
-    // No speed data (-1) goes last in both directions, as on the API-sorted tabs.
-    return [...sorted.filter((r) => r.startspeed !== -1), ...sorted.filter((r) => r.startspeed === -1)];
-  }, [allStageRecords, sortField, sortDirection]);
+  const sortedStageRecords = useMemo(
+    () => sortRows(allStageRecords, sortField, sortDirection, (r) => r.runtime),
+    [allStageRecords, sortField, sortDirection]
+  );
 
-  // Search (≥3 chars) pages the server results; otherwise map and bonus show the API's page.
+  // Search (≥3 chars) shows its results in the chosen order; otherwise map and bonus show the API's page.
   const mapRows = mapSearch.active ? mapSearch.pageRows : mapRecords.rows;
   const bonusRows = bonusSearch.active ? bonusSearch.pageRows : bonusRecords.rows;
   const stageRows = stageSearch.active

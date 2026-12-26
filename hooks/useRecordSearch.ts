@@ -27,6 +27,8 @@ interface RecordSearchOptions<T> {
   rowsKey: keyof RecordSearchResponse<T>;
   /** Prefix for the failure log line. */
   label: string;
+  /** Display order for the results (rank order as returned), applied before paging. Called during render. */
+  order?: (rows: T[]) => T[];
 }
 
 export interface RecordSearch<T> {
@@ -53,6 +55,7 @@ export function useRecordSearch<T>({
   url,
   rowsKey,
   label,
+  order,
 }: RecordSearchOptions<T>): RecordSearch<T> {
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<T[]>([]);
@@ -115,6 +118,8 @@ export function useRecordSearch<T>({
     setResults([]);
   };
 
+  const ordered = order ? order(results) : results;
+
   return {
     query,
     debouncedQuery,
@@ -123,7 +128,7 @@ export function useRecordSearch<T>({
     error,
     page,
     setPage,
-    pageRows: results.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE),
+    pageRows: ordered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE),
     totalPages: Math.ceil(results.length / ITEMS_PER_PAGE),
     onChange,
     clear,
