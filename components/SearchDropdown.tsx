@@ -41,6 +41,9 @@ export function SearchDropdown() {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const [error, setError] = useState<string | null>(null);
+  // The term `results` answers, once a search for it completed; null before then, so an empty
+  // list never reads as "no matches" while the first request is still out.
+  const [resultsQuery, setResultsQuery] = useState<string | null>(null);
 
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -49,11 +52,13 @@ export function SearchDropdown() {
   const mapImagesUrl = useMapImagesUrl();
 
   const totalResults = results.players.length + results.maps.length;
+  const noMatches = resultsQuery !== null && totalResults === 0 && error === null;
 
   // Aborts the previous request so a stale response can't overwrite a newer one.
   const performSearch = useCallback(async (searchQuery: string) => {
     if (searchQuery.length < MIN_SEARCH_LENGTH) {
       setResults({ players: [], maps: [] });
+      setResultsQuery(null);
       setIsOpen(false);
       return;
     }
@@ -72,6 +77,7 @@ export function SearchDropdown() {
       });
       // No setIsOpen here: a late response must not reopen a menu the user closed.
       setResults(data);
+      setResultsQuery(searchQuery);
       setSelectedIndex(-1);
     } catch (error) {
       // Expected when a newer search cancels this one.
@@ -80,6 +86,7 @@ export function SearchDropdown() {
       }
       clientError(`Search error: ${getErrorMessage(error)}`);
       setResults({ players: [], maps: [] });
+      setResultsQuery(null);
       // Surface it: a 429/503 must not read as "no matches".
       setError(getErrorMessage(error));
     } finally {
@@ -94,6 +101,7 @@ export function SearchDropdown() {
     if (query.length >= MIN_SEARCH_LENGTH) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Syncing results with query length
     setResults({ players: [], maps: [] });
+    setResultsQuery(null);
     setError(null);
     setIsOpen(false);
   }, [query]);
@@ -182,15 +190,14 @@ export function SearchDropdown() {
   };
 
   const handleInputFocus = () => {
-    if (query.length >= MIN_SEARCH_LENGTH && totalResults > 0) {
+    if (query.length >= MIN_SEARCH_LENGTH && (totalResults > 0 || noMatches)) {
       setIsOpen(true);
     }
   };
 
   const optionId = (index: number) => `search-option-${index}`;
 
-  const hasResults = results.players.length > 0 || results.maps.length > 0;
-  const showDropdown = isOpen && query.length >= MIN_SEARCH_LENGTH && (hasResults || error !== null);
+  const showDropdown = isOpen && query.length >= MIN_SEARCH_LENGTH && (totalResults > 0 || error !== null || noMatches);
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -239,6 +246,10 @@ export function SearchDropdown() {
                 Try again
               </button>
             </div>
+          )}
+
+          {noMatches && (
+            <p className="px-3 py-2 text-text-muted text-sm">No players or maps match “{resultsQuery}”</p>
           )}
 
           {results.players.length > 0 && (
