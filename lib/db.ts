@@ -1,5 +1,5 @@
 import 'server-only';
-import mysql from 'mysql2/promise';
+import mysql, { type Pool } from 'mysql2/promise';
 import logger from '@/lib/logger';
 import { wrapPoolQuery } from '@/lib/db-query-logger';
 import { getEnv, isBuildPhase, validateEnv } from '@/lib/env';
@@ -9,43 +9,61 @@ import { getErrorCode, getErrorMessage } from '@/lib/errors';
 
 const env = getEnv();
 
-// Fallback defaults only matter at build time.
-const pool = mysql.createPool({
-  host: process.env.MYSQL_HOST || 'localhost',
-  port: env.MYSQL_PORT,
-  user: process.env.MYSQL_USER || 'root',
-  password: process.env.MYSQL_PASSWORD || '',
-  database: process.env.MYSQL_DATABASE || 'cksurf',
-  waitForConnections: true,
-  connectionLimit: env.DB_CONNECTION_LIMIT,
-  queueLimit: env.DB_QUEUE_LIMIT,
-  connectTimeout: env.DB_CONNECT_TIMEOUT_MS,
-  // DECIMAL and SUM()/AVG() otherwise arrive as strings despite the row types.
-  decimalNumbers: true,
-});
+// On globalThis: Next evaluates this module once per bundle (API routes, pages, startup), and a
+// pool per copy would multiply DB_CONNECTION_LIMIT. One pool keeps it a per-process cap.
+const globalForDb = globalThis as unknown as { __surfstatsDbPool?: Pool };
+
+function createPool(): Pool {
+  // Fallback defaults only matter at build time.
+  const created = mysql.createPool({
+    host: process.env.MYSQL_HOST || 'localhost',
+    port: env.MYSQL_PORT,
+    user: process.env.MYSQL_USER || 'root',
+    password: process.env.MYSQL_PASSWORD || '',
+    database: process.env.MYSQL_DATABASE || 'cksurf',
+    waitForConnections: true,
+    connectionLimit: env.DB_CONNECTION_LIMIT,
+    queueLimit: env.DB_QUEUE_LIMIT,
+    connectTimeout: env.DB_CONNECT_TIMEOUT_MS,
+    // DECIMAL and SUM()/AVG() otherwise arrive as strings despite the row types.
+    decimalNumbers: true,
+  });
+
+  created.on('connection', () => {
+    logger.debug('[DB] New connection created in pool');
+  });
+
+  created.on('acquire', () => {
+    logger.debug('[DB] Connection acquired from pool');
+  });
+
+  created.on('release', () => {
+    logger.debug('[DB] Connection released back to pool');
+  });
+
+  created.on('enqueue', () => {
+    logger.debug('[DB] All connections busy, request queued');
+  });
+
+  wrapPoolQuery(created, { prefix: 'DB' });
+
+  applyStatementTimeout(created, 'DB');
+
+  // Registered with the pool, so the one pool closes once.
+  if (!isBuildPhase && typeof window === 'undefined') {
+    onShutdown('db-pool', async () => {
+      await created.end();
+      logger.info('[DB] Connection pool closed');
+    });
+  }
+
+  return created;
+}
+
+const pool = (globalForDb.__surfstatsDbPool ??= createPool());
 
 // No-op during build.
 validateEnv();
-
-pool.on('connection', () => {
-  logger.debug('[DB] New connection created in pool');
-});
-
-pool.on('acquire', () => {
-  logger.debug('[DB] Connection acquired from pool');
-});
-
-pool.on('release', () => {
-  logger.debug('[DB] Connection released back to pool');
-});
-
-pool.on('enqueue', () => {
-  logger.debug('[DB] All connections busy, request queued');
-});
-
-wrapPoolQuery(pool, { prefix: 'DB' });
-
-applyStatementTimeout(pool, 'DB');
 
 /**
  * Probes the connection; the result gates map-graph precache. Called once from `lib/startup.ts`,
@@ -77,11 +95,14 @@ export async function initializeDatabase(): Promise<boolean> {
   }
 }
 
-if (!isBuildPhase && typeof window === 'undefined') {
-  onShutdown('db-pool', async () => {
-    await pool.end();
-    logger.info('[DB] Connection pool closed');
-  });
+/** True once a connection can be had. Runs no query, so a down database logs nothing here. */
+export async function isDatabaseReachable(): Promise<boolean> {
+  try {
+    (await pool.getConnection()).release();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export default pool;

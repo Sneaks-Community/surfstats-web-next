@@ -20,6 +20,8 @@ export interface BackgroundRefreshConfig {
 export interface BackgroundRefresh {
   /** One immediate run, then the interval. Idempotent. */
   start: () => void;
+  /** Clears the timer; a later `start` runs it again. */
+  stop: () => void;
 }
 
 // On globalThis: Next evaluates lib modules in several bundles per process, so a
@@ -83,14 +85,16 @@ export function createBackgroundRefresh({
     );
   };
 
-  onShutdown(`background-refresh:${name}`, () => {
+  const stop = (): void => {
     const timer = timers.get(name);
     timers.delete(name);
     if (timer && timer !== 'once') {
       clearInterval(timer);
       logger.info(`[${name}] Background refresh stopped`);
     }
-  });
+  };
 
-  return { start };
+  onShutdown(`background-refresh:${name}`, stop);
+
+  return { start, stop };
 }

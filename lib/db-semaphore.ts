@@ -15,47 +15,54 @@ const MAX_CONCURRENT = env.DB_MAX_CONCURRENT_EXPENSIVE;
 // grows with DB_STATEMENT_TIMEOUT_MS.
 const MAX_QUEUED = env.DB_MAX_QUEUED_EXPENSIVE ?? MAX_CONCURRENT * 2;
 
-let active = 0;
-const waiters: Array<() => void> = [];
-// One warn when shedding starts and one with the count when it ends, not one per request.
-// Nothing else logs a shed: DbBusyError passes `onError` untouched.
-let shedding = false;
-let shedCount = 0;
-let shedStartedAt = 0;
+interface SemaphoreState {
+  active: number;
+  waiters: Array<() => void>;
+  // One warn when shedding starts and one with the count when it ends, not one per request.
+  // Nothing else logs a shed: DbBusyError passes `onError` untouched.
+  shedding: boolean;
+  shedCount: number;
+  shedStartedAt: number;
+}
+
+// On globalThis: Next evaluates this module once per bundle, and a counter per copy would give
+// each copy its own MAX_CONCURRENT instead of one cap for the process.
+const state = ((globalThis as unknown as { __surfstatsExpensiveQueries?: SemaphoreState })
+  .__surfstatsExpensiveQueries ??= { active: 0, waiters: [], shedding: false, shedCount: 0, shedStartedAt: 0 });
 
 function acquire(): Promise<void> {
-  if (active < MAX_CONCURRENT) {
-    active++;
+  if (state.active < MAX_CONCURRENT) {
+    state.active++;
     return Promise.resolve();
   }
-  if (waiters.length >= MAX_QUEUED) {
-    if (!shedding) {
-      shedding = true;
-      shedCount = 0;
-      shedStartedAt = Date.now();
+  if (state.waiters.length >= MAX_QUEUED) {
+    if (!state.shedding) {
+      state.shedding = true;
+      state.shedCount = 0;
+      state.shedStartedAt = Date.now();
       logger.warn(
-        `[DB] Expensive-query queue full (${active} running, ${waiters.length} waiting), shedding requests`
+        `[DB] Expensive-query queue full (${state.active} running, ${state.waiters.length} waiting), shedding requests`
       );
     }
-    shedCount++;
+    state.shedCount++;
     return Promise.reject(new DbBusyError());
   }
   return new Promise<void>((resolve) => {
-    waiters.push(() => {
-      active++;
+    state.waiters.push(() => {
+      state.active++;
       resolve();
     });
   });
 }
 
 function release(): void {
-  active--;
-  const next = waiters.shift();
+  state.active--;
+  const next = state.waiters.shift();
   if (next) next();
-  if (waiters.length === 0 && shedding) {
-    shedding = false;
+  if (state.waiters.length === 0 && state.shedding) {
+    state.shedding = false;
     logger.warn(
-      `[DB] Expensive-query queue drained after ${Date.now() - shedStartedAt}ms, ${shedCount} request(s) shed`
+      `[DB] Expensive-query queue drained after ${Date.now() - state.shedStartedAt}ms, ${state.shedCount} request(s) shed`
     );
   }
 }

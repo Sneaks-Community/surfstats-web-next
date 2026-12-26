@@ -46,6 +46,26 @@ describe('withExpensiveQueryLimit', () => {
     expect(warns.some((w) => /drained after \d+ms, 1 request\(s\) shed/.test(w))).toBe(true);
   });
 
+  // Next loads this module once per bundle; each copy must draw on the same process-wide cap.
+  it('shares one cap across module copies', async () => {
+    vi.resetModules();
+    const copy = await import('../lib/db-semaphore');
+    const running = pending();
+    const first = running.run(); // the only slot, taken through the first copy
+
+    let ranInSecondCopy = false;
+    const second = copy.withExpensiveQueryLimit(() => {
+      ranInSecondCopy = true;
+      return Promise.resolve();
+    });
+    await Promise.resolve();
+    expect(ranInSecondCopy).toBe(false);
+
+    running.done();
+    await Promise.all([first, second]);
+    expect(ranInSecondCopy).toBe(true);
+  });
+
   it('releases the slot when the query throws', async () => {
     await expect(
       withExpensiveQueryLimit(() => Promise.reject(new Error('query failed')))

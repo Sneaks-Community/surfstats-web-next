@@ -61,6 +61,21 @@ describe('createBackgroundRefresh', () => {
     expect(task).toHaveBeenCalledTimes(1);
   });
 
+  // DbRecovery stops itself once the database answers.
+  it('stops on request and can be started again', async () => {
+    const task = vi.fn().mockResolvedValue(undefined);
+    const refresh = createBackgroundRefresh({ name: 'stoppable', intervalMs: 1000, task });
+
+    refresh.start();
+    refresh.stop();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(task).toHaveBeenCalledTimes(1);
+
+    refresh.start();
+    expect(task).toHaveBeenCalledTimes(2);
+    refresh.stop();
+  });
+
   it('skips ticks while the previous run is still in flight', async () => {
     let release: () => void = () => undefined;
     const task = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));

@@ -1,10 +1,27 @@
 import 'server-only';
 import logger from './logger';
 import { validateEnv } from './env';
-import { initializeDatabase } from './db';
+import { initializeDatabase, isDatabaseReachable } from './db';
 import { startAnalyticsHealthCheck } from './db-analytics';
 import { startMapGraphPrecache } from './map-graph-precache';
 import { startCacheRefreshers } from './cache-background-refresh';
+import { createBackgroundRefresh } from './background-refresh';
+
+const DB_RECOVERY_INTERVAL_MS = 60_000;
+
+// After a failed startup probe: check each minute and start the precache once the database
+// answers. `start()` is idempotent, so recovery can never begin a second sweep.
+const awaitDatabase = createBackgroundRefresh({
+  name: 'DbRecovery',
+  intervalMs: DB_RECOVERY_INTERVAL_MS,
+  task: async () => {
+    if (!(await isDatabaseReachable())) return;
+    logger.info('[DbRecovery] Database reachable, starting map graph precache');
+    awaitDatabase.stop();
+    startMapGraphPrecache();
+  },
+  startupDetail: `every ${DB_RECOVERY_INTERVAL_MS / 1000}s until the database answers`,
+});
 
 /**
  * Once-per-process startup, in order. Never awaited: warming takes minutes and `register()`
@@ -22,10 +39,11 @@ export async function startServer(): Promise<void> {
   // on the next interval instead of needing a restart.
   startCacheRefreshers();
 
-  // ~7 queries per map across ~1,000 maps: skip rather than log a thousand failures.
+  // ~7 queries per map across ~1,000 maps: wait for the database rather than log a thousand failures.
   if (dbReady) {
     startMapGraphPrecache();
   } else {
-    logger.warn('[Startup] Skipping map graph precache: database unreachable at startup');
+    logger.warn('[Startup] Database unreachable at startup: map graph precache waits for it');
+    awaitDatabase.start();
   }
 }
