@@ -34,6 +34,7 @@ function createAnalyticsPool(): Pool {
     connectionLimit: 5, // secondary DB, so a smaller pool
     queueLimit: 100,
     connectTimeout: env.DB_CONNECT_TIMEOUT_MS,
+    allowPublicKeyRetrieval: env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL,
     // Same as the main pool: SUM(duration) is a DECIMAL.
     decimalNumbers: true,
   });

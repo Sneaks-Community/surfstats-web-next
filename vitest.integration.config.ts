@@ -17,6 +17,8 @@ export default defineConfig({
       MYSQL_USER: READONLY_USER,
       MYSQL_PASSWORD: READONLY_PASSWORD,
       MYSQL_DATABASE: DATABASE,
+      // MySQL 8.4's default auth: the outage test empties its login cache.
+      MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true',
       NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
     },
     alias: {

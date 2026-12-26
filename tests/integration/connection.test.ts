@@ -1,7 +1,8 @@
 import net from 'node:net';
 import type { RowDataPacket } from 'mysql2';
+import mysql from 'mysql2/promise';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DB_HOST, DB_PORT } from './env';
+import { DB_HOST, DB_PORT, ROOT_PASSWORD } from './env';
 import { MAP } from './fixtures';
 
 /** A TCP relay in front of the database, so a test can cut every connection and restore it. */
@@ -70,7 +71,14 @@ describe('database outage and recovery', () => {
     expect(isTransientError(players)).toBe(true);
   });
 
+  // A restart also empties MySQL 8's caching_sha2 login cache, so each new login needs the RSA key.
   it('serves again on the same pool once the database is back', async () => {
+    const root = await mysql.createConnection({
+      host: DB_HOST, port: DB_PORT, user: 'root', password: ROOT_PASSWORD, allowPublicKeyRetrieval: true,
+    });
+    await root.query('FLUSH PRIVILEGES');
+    await root.end();
+
     await relay.listen();
     expect((await getLeaderboardRecordsFromCache(MAP, 1, 10)).records).toHaveLength(10);
     expect((await getPlayersFromCache(1, '' as never)).players.length).toBeGreaterThan(0);

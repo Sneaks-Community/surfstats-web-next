@@ -41,6 +41,7 @@ The application is configured using environment variables. You can set these in 
 | `MYSQL_USER` | Yes | | MySQL user. |
 | `MYSQL_PASSWORD` | Yes | | MySQL password. |
 | `MYSQL_DATABASE` | Yes | | ckSurf database name (usually `cksurf`). |
+| `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL` | No | `false` | MySQL 8 and later only (MariaDB ignores it). `true` lets the app log in with the default `caching_sha2_password` after a MySQL restart, by fetching the server's RSA key; without it every login fails with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` until someone logs in with that account over TLS. The key arrives unencrypted, so enable it only when the database is on the same host or a trusted network. Applies to the analytics database too. |
 
 Give the app its own read-only account: it runs only `SELECT` (plus `SET SESSION` for the statement timeout) on both databases. Run `sql/player_analytics_setup.sql` with an admin account, not this one.
 

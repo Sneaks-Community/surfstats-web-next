@@ -31,6 +31,11 @@ const optionalSchema = z.object({
   MYSQL_PORT: z.coerce.number().int().positive().default(3306),
   // Falls back to MYSQL_PORT.
   ANALYTICS_MYSQL_PORT: z.coerce.number().int().positive().optional(),
+  // MySQL 8+ logins without TLS need the server's RSA key; fetching it unencrypted can be spoofed.
+  MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: z
+    .enum(['true', 'false'], "MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL must be 'true' or 'false'")
+    .transform((v) => v === 'true')
+    .default(false),
   // Analytics DB re-check interval (ms); 0 disables, else floored at 10s so a typo can't hammer it.
   ANALYTICS_HEALTHCHECK_INTERVAL_MS: z.coerce
     .number()

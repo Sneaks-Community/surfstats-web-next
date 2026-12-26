@@ -104,6 +104,14 @@ describe('validateEnv', () => {
     ).resolves.toBeUndefined();
   });
 
+  // Off unless spelled exactly: a typo must not turn on an unencrypted key exchange.
+  it('rejects a malformed MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL', async () => {
+    await expect(validate({ MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: 'yes' })).rejects.toThrow(
+      /MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL/
+    );
+    await expect(validate({ MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true' })).resolves.toBeUndefined();
+  });
+
   // The structured data derives the organization's `@id` from it.
   it('rejects an ORG_URL that is not a URL', async () => {
     await expect(validate({ ORG_URL: 'example.com' })).rejects.toThrow(/ORG_URL must be a valid URL/);
@@ -132,6 +140,7 @@ describe('getEnv', () => {
     expect(env.RATE_LIMIT_PAGE_MAX).toBe(300);
     expect(env.DB_QUEUE_LIMIT).toBe(100);
     expect(env.VALKEY_TLS_REJECT_UNAUTHORIZED).toBe(true);
+    expect(env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL).toBe(false);
     expect(env.ALLOWED_ORIGINS).toEqual(['https://a.example', 'https://b.example']);
   });
 

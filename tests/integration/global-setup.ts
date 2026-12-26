@@ -28,12 +28,4 @@ export default async function setup(): Promise<void> {
   await root.changeUser({ database: DATABASE });
   await seed(root);
   await root.end();
-
-  // MySQL caches a caching_sha2 login after one full authentication; this one does it, so the
-  // app's pool (which has no key-retrieval option) can then log in without TLS.
-  const primed = await mysql.createConnection({
-    host: DB_HOST, port: DB_PORT, user: READONLY_USER, password: READONLY_PASSWORD, database: DATABASE,
-    allowPublicKeyRetrieval: true,
-  });
-  await primed.end();
 }

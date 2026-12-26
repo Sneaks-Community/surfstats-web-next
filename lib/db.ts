@@ -25,6 +25,7 @@ function createPool(): Pool {
     connectionLimit: env.DB_CONNECTION_LIMIT,
     queueLimit: env.DB_QUEUE_LIMIT,
     connectTimeout: env.DB_CONNECT_TIMEOUT_MS,
+    allowPublicKeyRetrieval: env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL,
     // DECIMAL and SUM()/AVG() otherwise arrive as strings despite the row types.
     decimalNumbers: true,
   });
@@ -90,6 +91,10 @@ export async function initializeDatabase(): Promise<boolean> {
       logger.error('[DB] Hint: Check database credentials in environment variables');
     } else if (errorCode === 'ER_BAD_DB_ERROR') {
       logger.error('[DB] Hint: Verify the database name and ensure it exists');
+    } else if (errorCode === 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED') {
+      logger.error(
+        '[DB] Hint: MySQL 8+ needs MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true (trusted network only) or a mysql_native_password account'
+      );
     }
     return false;
   }
