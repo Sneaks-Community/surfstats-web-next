@@ -322,7 +322,7 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
         )}
       </div>
       <div className="flex-1 min-h-[200px]">
-        <Line data={chartData} options={options} />
+        <Line data={chartData} options={options} aria-label="Completion Percentile" />
       </div>
     </div>
   );

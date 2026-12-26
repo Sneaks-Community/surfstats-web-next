@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     // Only lib/ logic is unit-tested: components would need a DOM runner, which we don't have.
     include: ['tests/**/*.test.ts'],
+    // Live-database tests run with `npm run test:integration` (vitest.integration.config.ts).
+    exclude: ['tests/integration/**'],
     environment: 'node',
     alias: {
       // 'server-only' throws outside a Server Component. Use the empty module Next resolves under the

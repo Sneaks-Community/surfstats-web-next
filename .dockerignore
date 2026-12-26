@@ -8,6 +8,10 @@ coverage
 plans
 sql
 tests
+vitest*.config.ts
+e2e
+playwright.config.ts
+scripts
 Dockerfile
 .dockerignore
 docker-compose.yml*

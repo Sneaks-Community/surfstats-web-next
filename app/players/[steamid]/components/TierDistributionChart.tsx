@@ -162,7 +162,7 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
         )}
       </div>
       <div className="flex-1 min-h-[200px]">
-        <Radar data={chartData} options={options} />
+        <Radar data={chartData} options={options} aria-label="Tier Distribution" />
       </div>
     </div>
   );

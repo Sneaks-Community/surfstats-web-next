@@ -22,7 +22,8 @@ export default function FeaturedMaps({
   if (maps.length === 0) return null;
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 flex-1 auto-rows-fr">
+    // Three rows even with fewer maps, so a small site's thumbnails keep the size of a full grid.
+    <div className="grid grid-cols-2 sm:grid-cols-3 sm:grid-rows-3 gap-3 p-4 flex-1 auto-rows-fr">
       {maps.map((m) => (
         <div
           key={m.mapname}

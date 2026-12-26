@@ -10,11 +10,13 @@ npm run build      # production build
 npm run lint       # eslint (also lint:fix to autofix)
 npm run typecheck  # tsc --noEmit
 npm test           # vitest run (test:watch for watch mode)
+npm run test:integration  # live-database tests (needs MariaDB/MySQL; see README "Tests")
+npm run test:e2e   # Playwright browser tests on the production build (needs MariaDB + Valkey; README "Tests")
 ```
 
 Always run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` before finishing. Resolve all warnings/errors. Node >= 24 (see `.nvmrc`).
 
-Tests are vitest specs in `tests/` as `*.test.ts`, one per `lib/` module, covering the pure logic modules only (validation, country/ISO mapping, formatting, SteamID conversion, cache-wrapper contracts, IP classification, env parsing). There is no DOM runner, so components are still verified by running the app. Anything touching MySQL or Valkey is mocked; no test needs a live service.
+Tests are vitest specs in `tests/` as `*.test.ts`, one per `lib/` module, covering the pure logic modules only (validation, country/ISO mapping, formatting, SteamID conversion, cache-wrapper contracts, IP classification, env parsing). Components have no unit tests; `e2e/` (Playwright, `npm run test:e2e`) covers the main flows, accessibility and screenshots, and a visual change needs its baselines updated in the Playwright image (README "Tests"). In this unit suite anything touching MySQL or Valkey is mocked, so no unit test needs a live service. Database behavior the mocks can't show (ranks, ties across pages, sort stability, vendor differences, outages) lives in `tests/integration/`, run against synthetic fixtures by `npm run test:integration` and in CI on MariaDB and MySQL.
 
 ## Tech stack
 

@@ -198,7 +198,7 @@ export default function WorldReachChart({ data }: WorldReachChartProps) {
       {/* Fixed height: a responsive, maintainAspectRatio:false canvas in an unsized flex-1/h-full
           parent feeds back on itself and grows without bound. */}
       <div className="relative w-full h-[300px] sm:h-[420px]">
-        <Chart type="choropleth" data={chartData} options={options} />
+        <Chart type="choropleth" data={chartData} options={options} aria-label="Global Reach" />
       </div>
       {hasBuckets && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">

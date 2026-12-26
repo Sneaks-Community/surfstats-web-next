@@ -1,0 +1,152 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './test';
+
+// Fixture facts these cases rely on (tests/integration/fixtures.ts): surfer00 tops every board,
+// surfer07, player06 and player05 tie at 62.5 s on surf_fixture (earliest run first), and bonus 2
+// has 6 runs.
+
+test.describe('navigation', () => {
+  test('moves between sections from the header, without a Servers link when none are configured', async ({ page }) => {
+    await page.goto('/');
+    const nav = page.getByRole('navigation').first();
+    await expect(nav.getByRole('link', { name: 'Servers' })).toHaveCount(0);
+
+    await nav.getByRole('link', { name: 'Maps', exact: true }).click();
+    await expect(page).toHaveURL(/\/maps$/);
+    await expect(page.getByRole('heading', { name: 'Maps', level: 1 })).toBeVisible();
+  });
+
+  test('opens the mobile menu and closes it with Escape, returning focus', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 740 });
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'Open menu' });
+
+    await button.click();
+    await expect(page.getByRole('button', { name: 'Close menu' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+  });
+});
+
+test.describe('search', () => {
+  test('opens a player from the keyboard', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByRole('combobox', { name: 'Search players or maps' });
+
+    await box.fill('surfer');
+    await expect(page.getByRole('option', { name: /surfer00/ })).toBeVisible();
+    await box.press('ArrowDown');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/\/players\/STEAM_1:0:10000$/);
+  });
+
+  test('says when nothing matches, and closes on Escape', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByRole('combobox', { name: 'Search players or maps' });
+
+    await box.fill('zzqq');
+    await expect(page.getByText('No players or maps match “zzqq”')).toBeVisible();
+    await box.press('Escape');
+    await expect(page.locator('#search-dropdown')).toHaveCount(0);
+  });
+
+  test('opens a map from the results', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('combobox', { name: 'Search players or maps' }).fill('surf_fix');
+    await page.getByRole('option', { name: /surf_fixture/ }).click();
+    await expect(page).toHaveURL(/\/maps\/surf_fixture$/);
+  });
+});
+
+test.describe('maps list', () => {
+  test('filters by name and by tier', async ({ page }) => {
+    await page.goto('/maps');
+    const cards = page.locator('main a[href^="/maps/surf_"]');
+    await expect(cards).toHaveCount(2);
+
+    await page.getByRole('textbox', { name: 'Search maps' }).fill('other');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute('href', '/maps/surf_other');
+
+    await page.getByRole('textbox', { name: 'Search maps' }).fill('');
+    await page.getByRole('button', { name: 'More Filters' }).click();
+    const tier3 = page.getByRole('button', { name: /^T3\b/ });
+    await tier3.click();
+    await expect(tier3).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toHaveAttribute('href', '/maps/surf_fixture');
+  });
+});
+
+test.describe('map leaderboard', () => {
+  const rows = (page: Page) => page.locator('[role="tabpanel"] tbody tr');
+
+  test('ranks tied runs by the earlier run, and sorting keeps global ranks', async ({ page }) => {
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await expect(rows(page)).toHaveCount(20); // first page of 35
+    await expect(rows(page).nth(0)).toContainText('surfer00');
+    await expect(rows(page).nth(5)).toContainText('surfer07');
+    await expect(rows(page).nth(6)).toContainText('player06');
+    await expect(rows(page).nth(7)).toContainText('player05');
+
+    // Time, then again for slowest first: the slowest run keeps rank 35.
+    await page.getByRole('button', { name: 'Time' }).click();
+    await page.getByRole('button', { name: 'Time' }).click();
+    await expect(rows(page).nth(0)).toContainText('35');
+  });
+
+  test('shows only the chosen bonus', async ({ page }) => {
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await page.getByRole('tab', { name: 'Bonus' }).click();
+    await page.getByRole('button', { name: 'Bonus 2' }).click();
+    await expect(rows(page)).toHaveCount(6);
+    await expect(rows(page).nth(0)).toContainText('player10');
+  });
+
+  test('recovers from a failed load with Try again', async ({ page }) => {
+    let failed = false;
+    await page.route('**/api/maps/surf_fixture/records**', async (route) => {
+      if (failed) return route.continue();
+      failed = true;
+      await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Service temporarily unavailable"}' });
+    });
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(rows(page)).toHaveCount(20);
+  });
+});
+
+test.describe('players list', () => {
+  // Six players share 4100 points across the page 1/2 boundary: one rank on both pages.
+  test('keeps a tie on one rank across the page boundary', async ({ page }) => {
+    const rankCells = async (p: number) => {
+      await page.goto(`/players?page=${p}`);
+      return page.locator('main').getByText(/^#\d+$/).allTextContents();
+    };
+
+    const one = await rankCells(1);
+    const two = await rankCells(2);
+    expect(one).toHaveLength(20);
+    expect(one.slice(-3)).toEqual(['#18', '#18', '#18']);
+    expect(two.slice(0, 3)).toEqual(['#18', '#18', '#18']);
+  });
+});
+
+test.describe('theme', () => {
+  test('switches theme and keeps it across a reload', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Select theme' }).click();
+    await page.getByRole('option', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await page.getByRole('button', { name: 'Select theme' }).click();
+    await page.getByRole('option', { name: 'Light' }).click();
+    await expect(page.locator('html')).toHaveClass(/\blight\b/);
+  });
+});

@@ -55,11 +55,10 @@ export async function getPlayerPageCeiling(): Promise<number> {
 }
 
 // Global rank of each score: 1 + the players with more points, summed from per-score counts
-// (~17k groups off the points index), so no window has to sort every player. Cast, since
-// MySQL returns SUM() as DECIMAL, which mysql2 reads as a string.
+// (~17k groups off the points index), so no window has to sort every player.
 const RANKS_CTE = `ranks AS (
   SELECT points,
-    CAST(1 + COALESCE(SUM(c) OVER (ORDER BY points DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS SIGNED) AS \`rank\`
+    1 + COALESCE(SUM(c) OVER (ORDER BY points DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS \`rank\`
   FROM (SELECT points, COUNT(*) AS c FROM ck_playerrank WHERE points > 0 GROUP BY points) grouped
 )`;
 

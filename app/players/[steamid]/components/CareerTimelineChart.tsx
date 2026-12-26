@@ -169,7 +169,7 @@ export default function CareerTimelineChart({ data }: CareerTimelineChartProps) 
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Career Timeline</h3>
       <div className="flex-1 min-h-[200px]">
-        <Bar data={chartData} options={options} />
+        <Bar data={chartData} options={options} aria-label="Career Timeline" />
       </div>
     </div>
   );

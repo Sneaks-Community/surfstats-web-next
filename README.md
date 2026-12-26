@@ -197,6 +197,38 @@ If you prefer to run the application directly using Node.js:
    ```
 5. Open `http://localhost:3000` in your browser.
 
+### Tests
+
+`npm test` runs the unit tests, which need no services. `npm run test:integration` runs the database tests against a real MariaDB or MySQL server with synthetic fixtures (`tests/integration/fixtures.ts`); it creates a `surfstats_it` database and a read-only `surfstats_ro` account. For example:
+
+```bash
+docker run -d --rm --name surfstats-it-db -e MARIADB_ROOT_PASSWORD=test -p 3306:3306 mariadb:11.4
+npm run test:integration
+```
+
+`INTEGRATION_DB_HOST`, `INTEGRATION_DB_PORT` and `INTEGRATION_DB_ROOT_PASSWORD` override the defaults (`127.0.0.1`, `3306`, `test`). CI runs both against MariaDB 11.4 and MySQL 8.4.
+
+`npm run test:e2e` runs the Playwright browser tests against the production build (`npm run build` first), seeding the fixtures into a `surfstats_e2e` database and serving on port 3100; `E2E_DB_HOST`, `E2E_DB_PORT`, `E2E_DB_USER`, `E2E_DB_PASSWORD` and `E2E_VALKEY_URL` point it at MariaDB and Valkey. They cover search, filters, tabs, sorting, retries, navigation and theme switching, axe accessibility checks and horizontal overflow at 320, 375 and 768 px, and screenshots of four pages in both themes. Screenshots depend on installed fonts, so they compare only in CI or with `E2E_SCREENSHOTS=1` inside the Playwright image; to update them after an intended visual change:
+
+```bash
+docker run --rm --network <network with the database and Valkey> --ipc=host -v "$PWD:/work" -w /work \
+  -e E2E_DB_HOST=<db> -e E2E_VALKEY_URL=redis://<valkey>:6379 -e E2E_SCREENSHOTS=1 \
+  mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test --update-snapshots
+```
+
+`scripts/bench.ts` measures a running instance: a cached pass (a fixed set of pages and API calls, warmed then repeated) and an uncached pass (deep players pages, new searches and other maps' leaderboards, each a new cache key), with p50/p95/max latency, status counts, response bytes and, given `BENCH_DB_*`, `SHOW GLOBAL STATUS` deltas. Run it against a read-only database copy, a fresh Valkey and raised `RATE_LIMIT_*` limits, or the limiter answers 429:
+
+```bash
+BASE_URL=http://127.0.0.1:3100 CONCURRENCY=10 REQUESTS=300 node scripts/bench.ts
+```
+
+`scripts/smoke-image.sh` runs a built image the way the Compose example does, against a seeded MariaDB and a password-protected Valkey. It checks pages and the API, then stops and pauses Valkey, stops the database, restarts the app, stops it with SIGTERM and, with `ROLLBACK_IMAGE`, starts the previous image on the same data. CI runs it on every build:
+
+```bash
+docker build --target production -t surfstats-web-next:test .
+IMAGE=surfstats-web-next:test ROLLBACK_IMAGE=ghcr.io/sneaks-community/surfstats-web-next:latest scripts/smoke-image.sh
+```
+
 ## Running in production
 
 ### Upgrades and rollback

@@ -98,7 +98,7 @@ export default function MapEngagementChart({ data }: MapEngagementChartProps) {
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Map Engagement</h3>
       <div className="flex-1 min-h-[200px]">
-        <Bubble data={chartData} options={options} />
+        <Bubble data={chartData} options={options} aria-label="Map Engagement" />
       </div>
     </div>
   );

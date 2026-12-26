@@ -159,7 +159,7 @@ export default function TimeOnMapChart({ data }: TimeOnMapChartProps) {
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Time on Map</h3>
       <div className="flex-1 min-h-[200px]">
-        <Line data={chartData} options={options} />
+        <Line data={chartData} options={options} aria-label="Time on Map" />
       </div>
     </div>
   );
