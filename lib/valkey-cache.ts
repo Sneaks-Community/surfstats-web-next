@@ -3,7 +3,7 @@ import client from './valkey';
 import logger from './logger';
 import { getErrorMessage } from './errors';
 
-// A failing-but-connected cache sends every request to the DB uncached, so it
+// A failing-but-connected cache fails reads closed or leaves misses uncached, so it
 // must be logged, but per-call would be one line per query.
 const FAILURE_LOG_WINDOW_MS = 60_000;
 const failures = new Map<string, { nextLogAt: number; suppressed: number }>();
@@ -51,12 +51,12 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
 
 /**
  * Value plus remaining TTL, for {@link cachedFetch}'s early refresh.
- * `ttlMs` follows PTTL: `-2` = missing, `-1` = no expiry.
+ * `ttlMs` follows PTTL: `-2` = missing, `-1` = no expiry. `failed`: the command errored, not a miss.
  */
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cached value shape, mirroring cacheGet<T>
 export async function cacheGetWithTtl<T>(
   key: string
-): Promise<{ value: T | null; ttlMs: number }> {
+): Promise<{ value: T | null; ttlMs: number; failed?: true }> {
   try {
     const results = await client.multi().get(key).pTTL(key).exec();
     const cached = results[0] as unknown as string | null;
@@ -70,7 +70,8 @@ export async function cacheGetWithTtl<T>(
     return { value: JSON.parse(cached) as T, ttlMs };
   } catch (error) {
     logCacheFailure('GET+PTTL', error);
-    return { value: null, ttlMs: -2 };
+    // Unparseable is a miss, so the refetch overwrites it; only a failed command fails closed.
+    return error instanceof SyntaxError ? { value: null, ttlMs: -2 } : { value: null, ttlMs: -2, failed: true };
   }
 }
 

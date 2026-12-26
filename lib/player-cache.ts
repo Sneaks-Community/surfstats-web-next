@@ -6,11 +6,15 @@ import { getPlayerCountFromCache } from '@/lib/registry-cache';
 import type { SearchQuery } from './validators';
 import { ITEMS_PER_PAGE } from './utils';
 import { cachedFetch } from './cached-fetch';
-import { cacheSet } from './valkey-cache';
+import { cacheSetMany } from './valkey-cache';
 import { getErrorCode, getErrorMessage } from './errors';
+import { getEnv } from './env';
 
-// The read path and the background warmer must agree exactly.
-const PLAYERS_LIST_TTL = 3600; // 1 hour
+const { PLAYERS_LIST_WARM_PAGES, PLAYERS_LIST_WARM_INTERVAL_MS } = getEnv();
+
+// Warmed pages: a safety net at 3x the refresher's interval. Others: an uncached page costs ~0.7s.
+const WARMED_PAGE_TTL = Math.ceil((3 * PLAYERS_LIST_WARM_INTERVAL_MS) / 1000);
+const ON_DEMAND_PAGE_TTL = 900; // 15 minutes
 
 /** `search` is the sanitized term; the default (no-search) listing passes `''`. */
 function playersListKey(page: number, search: string): string {
@@ -132,7 +136,7 @@ export async function getPlayersFromCache(
 
   return cachedFetch(
     playersListKey(safePage, search),
-    PLAYERS_LIST_TTL,
+    !search && safePage <= PLAYERS_LIST_WARM_PAGES ? WARMED_PAGE_TTL : ON_DEMAND_PAGE_TTL,
     () => fetchPlayersInternal(safePage, search),
     {
       lock: true,
@@ -177,14 +181,14 @@ export async function warmPlayersListCache(pageCount: number): Promise<void> {
   const total = await getPlayerCountFromCache();
   const totalPages = Math.ceil(total / pageSize);
 
-  for (let page = 1; page <= pageCount; page++) {
-    const players = ranked.slice((page - 1) * pageSize, page * pageSize);
-    if (players.length === 0) break; // fewer players than requested pages
-    // Same key builder as the read path, so the warmed key can't drift.
-    await cacheSet(playersListKey(page, ''), { players, total, totalPages }, PLAYERS_LIST_TTL);
-  }
+  // Same key builder as the read path, so the warmed key can't drift.
+  const pages = Array.from({ length: Math.ceil(ranked.length / pageSize) }, (_, i) => ({
+    key: playersListKey(i + 1, ''),
+    value: { players: ranked.slice(i * pageSize, (i + 1) * pageSize), total, totalPages },
+  }));
+  await cacheSetMany(pages, WARMED_PAGE_TTL);
 
-  logger.debug(`[PlayerCache] Warmed ${Math.min(pageCount, Math.ceil(ranked.length / pageSize))} players-list page(s) from top ${ranked.length} players`);
+  logger.debug(`[PlayerCache] Warmed ${pages.length} players-list page(s) from top ${ranked.length} players`);
 }
 
 async function searchPlayersInternal(sanitizedQuery: string): Promise<PlayerSearchResult[]> {

@@ -8,7 +8,7 @@ import {
   getBonusCompletionsOverTimeFromCache,
   getPercentileTimesFromCache,
 } from './map-stats-cache';
-import { getAllMapMetadataFromCache, getMapMetadataFromCache } from './map-cache';
+import { getAllMapMetadataFromCache, type MapMetadata } from './map-cache';
 import { CacheUnavailableError, getErrorMessage } from './errors';
 import { createBackgroundRefresh } from './background-refresh';
 
@@ -23,11 +23,11 @@ const MAX_CONCURRENT = 2;
  * Refreshes one map's chart series in place (no `DEL` first), so a visitor never finds a key
  * missing and pays for the query, and a failed refresh keeps serving the previous value.
  */
-async function precacheMapGraphs(mapname: string, startup: boolean): Promise<void> {
+async function precacheMapGraphs(metadata: MapMetadata, startup: boolean): Promise<void> {
+  const { mapname } = metadata;
   try {
-    const metadata = await getMapMetadataFromCache(mapname);
-    const checkpoints = metadata?.checkpoints || 0;
-    const stages = metadata?.stages || 0;
+    const checkpoints = metadata.checkpoints || 0;
+    const stages = metadata.stages || 0;
     const maxCheckpoint = checkpoints > 0 ? checkpoints : stages;
 
     // Startup skips series still within their 72h TTL; interval sweeps force an in-place refresh.
@@ -55,18 +55,17 @@ async function precacheMapGraphs(mapname: string, startup: boolean): Promise<voi
 
 /** Refreshes every map's chart series once per interval, in paced batches to spread the load. */
 async function precacheAllMapGraphs(startup: boolean): Promise<void> {
-  const metadata = await getAllMapMetadataFromCache();
-  const mapNames = Array.from(metadata.keys());
-  logger.info(`[MapGraphPrecache] Refreshing graphs for ${mapNames.length} maps`);
+  const maps = Array.from((await getAllMapMetadataFromCache()).values());
+  logger.info(`[MapGraphPrecache] Refreshing graphs for ${maps.length} maps`);
 
-  for (let i = 0; i < mapNames.length; i += MAX_CONCURRENT) {
+  for (let i = 0; i < maps.length; i += MAX_CONCURRENT) {
     if (i > 0 && i % BATCH_SIZE === 0) {
       await new Promise(resolve => setTimeout(resolve, BATCH_DELAY_MS));
     }
-    await Promise.all(mapNames.slice(i, i + MAX_CONCURRENT).map(name => precacheMapGraphs(name, startup)));
+    await Promise.all(maps.slice(i, i + MAX_CONCURRENT).map(map => precacheMapGraphs(map, startup)));
   }
 
-  logger.info(`[MapGraphPrecache] Precache complete for ${mapNames.length} maps`);
+  logger.info(`[MapGraphPrecache] Precache complete for ${maps.length} maps`);
 }
 
 const { start: startMapGraphPrecache } = createBackgroundRefresh({

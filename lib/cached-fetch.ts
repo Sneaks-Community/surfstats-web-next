@@ -97,7 +97,11 @@ export async function cachedFetch<T>(
   let renewing = false;
 
   if (!options.force) {
-    const { value: cached, ttlMs } = await cacheGetWithTtl<T>(key);
+    const { value: cached, ttlMs, failed } = await cacheGetWithTtl<T>(key);
+    // Connected but erroring (LOADING, BUSY, ACL): fail closed as when down, not query per request.
+    if (failed) {
+      throw new CacheUnavailableError();
+    }
     if (cached !== null) {
       if (!shouldRefreshEarly(ttlMs, ttl)) {
         return cached;

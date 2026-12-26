@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cacheSet = vi.fn();
+const cacheSetMany = vi.fn();
 const query = vi.fn();
 
 vi.mock('../lib/valkey-cache', () => ({
   cacheGetWithTtl: () => Promise.resolve({ value: null, ttlMs: -2 }),
   cacheSet: (key: string, value: unknown, ttl: number) => cacheSet(key, value, ttl),
+  cacheSetMany: (entries: unknown, ttl: number) => cacheSetMany(entries, ttl),
   cacheGet: vi.fn(),
 }));
 vi.mock('../lib/valkey', () => ({
@@ -17,7 +19,9 @@ vi.mock('../lib/logger', () => ({
   default: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const { getMapMetadataFromCache, findMapNameIgnoringCase } = await import('../lib/map-cache');
+const { getAllMapMetadataFromCache, getMapMetadataFromCache, findMapNameIgnoringCase } = await import(
+  '../lib/map-cache'
+);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,6 +42,22 @@ describe('getMapMetadataFromCache', () => {
     expect(await getMapMetadataFromCache('../etc/passwd')).toBeNull();
     expect(cacheSet).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe('getAllMapMetadataFromCache', () => {
+  // Otherwise a map page could lag the maps list by a whole per-map TTL.
+  it("writes every map's own key from the same rows as the blob, with the blob's TTL", async () => {
+    query.mockResolvedValue([[{ mapname: 'surf_a', tier: 1 }, { mapname: 'surf_b', tier: 5 }]]);
+
+    await getAllMapMetadataFromCache({ force: true });
+
+    const [entries, ttl] = cacheSetMany.mock.calls[0] as [Array<{ key: string; value: { tier: number } }>, number];
+    expect(entries.map(({ key, value }) => [key, value.tier])).toEqual([
+      ['surfstats:map:surf_a:metadata', 1],
+      ['surfstats:map:surf_b:metadata', 5],
+    ]);
+    expect(cacheSet).toHaveBeenCalledWith('surfstats:map:metadata', expect.anything(), ttl);
   });
 });
 

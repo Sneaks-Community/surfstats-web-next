@@ -23,7 +23,11 @@ class CacheLock {
   }
 }
 
-export const cacheLock = new CacheLock();
+// On globalThis: Next evaluates lib modules once per bundle, so a module-scoped map would only
+// dedupe within one copy (an API route and a page could run the same key's query at once).
+const globalForLock = globalThis as unknown as { __surfstatsCacheLock?: CacheLock };
+
+export const cacheLock = (globalForLock.__surfstatsCacheLock ??= new CacheLock());
 
 /**
  * True with `probability` (0-1). `cachedFetch` passes a rising value as a hot key nears expiry,

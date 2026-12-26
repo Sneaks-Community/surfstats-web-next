@@ -115,6 +115,20 @@ describe('cachedFetch', () => {
     expect(loader).not.toHaveBeenCalled();
   });
 
+  // Connected but erroring: as a miss, every request would run the query uncached.
+  it('fails closed past onError when the read fails, and serves again once reads work', async () => {
+    cacheGetWithTtl.mockResolvedValue({ value: null, ttlMs: -2, failed: true });
+    const loader = vi.fn().mockResolvedValue({ n: 1 });
+    const options = { onError: () => ({ n: 0 }) };
+
+    await expect(cachedFetch('k', 60, loader, options)).rejects.toBeInstanceOf(CacheUnavailableError);
+    expect(loader).not.toHaveBeenCalled();
+
+    cacheGetWithTtl.mockResolvedValue({ value: { n: 2 }, ttlMs: 60_000 });
+    expect(await cachedFetch('k', 60, loader, options)).toEqual({ n: 2 });
+    expect(loader).not.toHaveBeenCalled();
+  });
+
   // Refreshers force instead of DEL first, so the key is never missing for a visitor to pay for.
   it('runs the loader and overwrites on a forced reload, hit or not', async () => {
     cacheGetWithTtl.mockResolvedValue({ value: { n: 1 }, ttlMs: 60_000 });

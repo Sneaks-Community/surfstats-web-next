@@ -3,6 +3,7 @@ import pool from '@/lib/db';
 import type { RowDataPacket } from 'mysql2';
 import logger from '@/lib/logger';
 import { cachedFetch, type RefreshOptions } from './cached-fetch';
+import { cacheSetMany } from './valkey-cache';
 import { mapKey } from './cache-keys';
 import { getErrorCode, getErrorMessage } from './errors';
 import { validateMapName, type SearchQuery } from './validators';
@@ -141,7 +142,7 @@ async function getTotals(): Promise<{
 }
 
 const MAP_METADATA_KEY = 'surfstats:map:metadata';
-const MAP_METADATA_TTL = 7200; // 2 hours, comfortably over the 30min refresh
+const MAP_METADATA_TTL = 5400; // 3x the 30min refresh
 
 const TOTALS_KEY = 'surfstats:totals:data';
 const TOTALS_TTL = 900; // 3x the 5min totals refresh
@@ -151,7 +152,15 @@ export async function getAllMapMetadataFromCache({ force }: RefreshOptions = {})
   const stored = await cachedFetch(
     MAP_METADATA_KEY,
     MAP_METADATA_TTL,
-    async () => Object.fromEntries(await fetchAllMapMetadata()),
+    async () => {
+      const metadata = await fetchAllMapMetadata();
+      // Same rows as the blob, so a map's own key never lags the maps list.
+      await cacheSetMany(
+        Array.from(metadata.values(), (map) => ({ key: mapKey(map.mapname, 'metadata'), value: map })),
+        MAP_METADATA_TTL
+      );
+      return Object.fromEntries(metadata);
+    },
     { lock: true, force }
   );
 
