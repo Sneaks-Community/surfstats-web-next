@@ -15,6 +15,7 @@ import {
   getDisplayTz,
   DEFAULT_DISPLAY_TZ,
   relatedMaps,
+  nameInitials,
 } from '../lib/utils';
 
 // Every page route clamps `?page=` through this; a NaN must never reach an OFFSET.
@@ -215,5 +216,21 @@ describe('relatedMaps', () => {
   it('returns nothing when the map has no other map to list', () => {
     expect(relatedMaps([maps[10]], maps[10])).toEqual({ similar: [], sameMapper: [] });
     expect(relatedMaps(maps, maps[10]).sameMapper).toEqual([]);
+  });
+});
+
+describe('nameInitials', () => {
+  it('takes the first letter or digit of the first two words, skipping tags and symbols', () => {
+    expect(nameInitials('spokey gost')).toBe('SG');
+    expect(nameInitials('the ultimate power walker')).toBe('TU');
+    expect(nameInitials('Mr.Dragon')).toBe('M');
+    expect(nameInitials('[TAG] ★ 1337')).toBe('T1');
+    expect(nameInitials('élan')).toBe('É');
+  });
+
+  it('falls back to ? for a name with no letters or digits', () => {
+    expect(nameInitials('')).toBe('?');
+    expect(nameInitials(null)).toBe('?');
+    expect(nameInitials('★ ~~')).toBe('?');
   });
 });

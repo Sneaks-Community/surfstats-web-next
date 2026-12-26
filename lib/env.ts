@@ -141,12 +141,10 @@ const serverConfigSchema = z.object({
 
 export type ServerConfig = z.infer<typeof serverConfigSchema>;
 
-let serverConfigs: ServerConfig[] | null = null;
-
 function parseServerConfigs(): ServerConfig[] {
   const raw = process.env.SERVERS_JSON?.trim();
   if (!raw || raw === '[]') {
-    logger.warn('[env] SERVERS_JSON not set (or empty) — live server status will be empty');
+    logger.warn('[env] SERVERS_JSON not set (or empty) — the Servers page and Play Now button are hidden');
     return [];
   }
 
@@ -157,7 +155,7 @@ function parseServerConfigs(): ServerConfig[] {
   try {
     parsed = JSON.parse(candidate);
   } catch {
-    logger.error('[env] SERVERS_JSON is not valid JSON — live server status will be empty');
+    logger.error('[env] SERVERS_JSON is not valid JSON — the Servers page and Play Now button are hidden');
     return [];
   }
 
@@ -166,16 +164,18 @@ function parseServerConfigs(): ServerConfig[] {
     const details = result.error.issues
       .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
       .join('; ');
-    logger.error(`[env] SERVERS_JSON is invalid — live server status will be empty (${details})`);
+    logger.error(`[env] SERVERS_JSON is invalid — the Servers page and Play Now button are hidden (${details})`);
     return [];
   }
   return result.data;
 }
 
-/** Game servers from SERVERS_JSON, parsed once; empty on any error. */
+// On globalThis: each bundle copy of this module would otherwise parse and warn again.
+const globalForServers = globalThis as unknown as { __surfstatsServerConfigs?: ServerConfig[] };
+
+/** Game servers from SERVERS_JSON, parsed once; empty on any error, which hides the servers feature. */
 export function getServerConfigs(): ServerConfig[] {
-  serverConfigs ??= parseServerConfigs();
-  return serverConfigs;
+  return (globalForServers.__surfstatsServerConfigs ??= parseServerConfigs());
 }
 
 let validated = false;

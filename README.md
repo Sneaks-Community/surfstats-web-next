@@ -89,7 +89,7 @@ Analytics is opt-in: it is enabled only when `ANALYTICS_MYSQL_HOST` or `ANALYTIC
 | Env var | Required | Default | Description |
 | --- | --- | --- | --- |
 | `STEAM_API_KEY` | No | | [Steam Web API key](https://steamcommunity.com/dev/apikey). Without it, avatars and Steam names are unavailable. |
-| `SERVERS_JSON` | No | | JSON array of game servers for the live status page; each entry needs `name`, `ip`, `port`. Example: `'[{"name":"Main Surf Server","ip":"192.168.1.100","port":27015}]'`. The whole list is ignored (with a logged error) if any entry is malformed. |
+| `SERVERS_JSON` | No | | JSON array of game servers for the live status page; each entry needs `name`, `ip`, `port`. Unset (or invalid), the Servers page, its nav link and the home page's Play Now button are hidden. Example: `'[{"name":"Main Surf Server","ip":"192.168.1.100","port":27015}]'`. The whole list is ignored (with a logged error) if any entry is malformed. |
 | `MAP_IMAGES_URL` | No | GameTracker's image repository | Base URL for map thumbnails. |
 | `DISPLAY_TZ` | No | `UTC` | IANA timezone for rendered dates and heatmap buckets. The container's `TZ` must match the database server's for `timestamp` columns to read correctly. |
 | `MAX_TIER` | No | `10` | Highest tier shown on the player Tier Distribution radar. |
@@ -132,7 +132,7 @@ Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate
 | `NEXT_PUBLIC_SITE_TITLE` | No | `SurfStats - CS:GO Surf Community` | Home page browser tab / metadata title and heading. |
 | `NEXT_PUBLIC_SITE_NAME` | No | `SurfStats` | Site name in the nav bar, page-title suffix and metadata, and in the home page's `WebSite` structured data, which Google can show as the site name. |
 | `NEXT_PUBLIC_SITE_DESCRIPTION` | No | built-in blurb | Meta description and home page subtitle. |
-| `NEXT_PUBLIC_MAIN_SITE_URL` | No | `https://yourdomain.invalid` | Footer link to your community's main site. |
+| `NEXT_PUBLIC_MAIN_SITE_URL` | No | | Footer link to your community's main site; hidden when unset. |
 | `NEXT_PUBLIC_MAIN_SITE_NAME` | No | `Main Site` | Text for that link. |
 | `ORG_NAME` | No | | Organization that runs the site, named as `publisher` in the home page's `WebSite` structured data. Left out unless an organization URL is also set. |
 | `ORG_URL` | No | `NEXT_PUBLIC_MAIN_SITE_URL` | That organization's own website, where its full structured data (logo, profiles) lives; its `@id` is this URL plus `#organization`. |

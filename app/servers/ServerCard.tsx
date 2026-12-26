@@ -22,9 +22,7 @@ function formatTime(seconds?: number) {
 function MapBackdrop({ src }: { src: string }) {
   return (
     <div aria-hidden="true" className="absolute inset-0">
-      {/* Keyed so a new map retries after the previous image 404'd. */}
       <MapImage
-        key={src}
         src={src}
         alt=""
         unoptimized

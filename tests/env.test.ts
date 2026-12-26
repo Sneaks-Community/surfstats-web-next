@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/logger', () => ({ default: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
-// getServerConfigs memoizes, so each case needs a fresh module.
+// getServerConfigs memoizes on globalThis, so each case clears it and loads a fresh module.
 async function configs(raw?: string) {
   vi.resetModules();
+  delete (globalThis as { __surfstatsServerConfigs?: unknown }).__surfstatsServerConfigs;
   if (raw === undefined) delete process.env.SERVERS_JSON;
   else process.env.SERVERS_JSON = raw;
   const { getServerConfigs } = await import('../lib/env');

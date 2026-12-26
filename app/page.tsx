@@ -19,6 +19,7 @@ import { getErrorMessage } from '@/lib/errors';
 import StatTile from '@/components/StatTile';
 import PanelHeader from '@/components/PanelHeader';
 import JoinServerCTA from '@/app/components/home/JoinServerCTA';
+import { getServerConfigs } from '@/lib/env';
 import TopPlayersPreview, { type TopPlayerEntry } from '@/app/components/home/TopPlayersPreview';
 import FeaturedMaps, { type FeaturedMapEntry } from '@/app/components/home/FeaturedMaps';
 import ActivityTicker from '@/app/components/home/ActivityTicker';
@@ -90,7 +91,7 @@ export default async function Home() {
           </h1>
           <p className="text-text-muted text-base max-w-2xl">{SITE_DESCRIPTION}</p>
         </div>
-        <JoinServerCTA />
+        {getServerConfigs().length > 0 && <JoinServerCTA />}
       </section>
 
       {degraded && (

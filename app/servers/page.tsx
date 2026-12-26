@@ -1,4 +1,6 @@
 import { Server } from 'lucide-react';
+import { notFound } from 'next/navigation';
+import { getServerConfigs } from '@/lib/env';
 import { getServersFromCache, type ServerStatus } from '@/lib/server-status';
 import { getMapMetadataFromCache } from '@/lib/map-cache';
 import ServerCard from './ServerCard';
@@ -10,10 +12,10 @@ import { getMapImagesUrl, isSurfMap } from '@/lib/utils';
 // Fresh data on every request.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Servers',
-  alternates: { canonical: '/servers' },
-};
+// Unconfigured, the page 404s like any unknown URL, so it keeps the default title.
+export function generateMetadata(): Metadata {
+  return getServerConfigs().length > 0 ? { title: 'Servers', alternates: { canonical: '/servers' } } : {};
+}
 
 async function getSurfTier(map: string | undefined): Promise<number | null> {
   if (!isSurfMap(map)) return null;
@@ -26,6 +28,9 @@ async function getSurfTier(map: string | undefined): Promise<number | null> {
 }
 
 export default async function ServersPage() {
+  // Optional feature: without SERVERS_JSON the page doesn't exist, and nothing links to it.
+  if (getServerConfigs().length === 0) notFound();
+
   let servers: ServerStatus[] = [];
   
   try {
@@ -61,8 +66,8 @@ export default async function ServersPage() {
       ) : (
         <div className="text-center py-12 bg-surface border border-border rounded-xl">
           <Server className="h-12 w-12 text-text-muted mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-text">No servers configured</h3>
-          <p className="text-text-muted mt-1">Please add servers to your configuration.</p>
+          <h2 className="text-lg font-medium text-text">Server status is unavailable</h2>
+          <p className="text-text-muted mt-1">We couldn&apos;t reach the servers just now. Try again in a minute.</p>
         </div>
       )}
     </div>

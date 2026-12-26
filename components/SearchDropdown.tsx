@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from '@/components/Link';
 import Image from 'next/image';
+import PlayerAvatar from '@/components/PlayerAvatar';
 import { useRouter } from 'next/navigation';
 import { Search, User, Map } from 'lucide-react';
 import { useMapImagesUrl } from '@/lib/ClientConfigContext';
@@ -258,20 +259,7 @@ export function SearchDropdown() {
                   role="option"
                   aria-selected={selectedIndex === index}
                 >
-                  {player.avatarmedium ? (
-                    <Image
-                      src={player.avatarmedium}
-                      alt=""
-                      width={24}
-                      height={24}
-                      className="rounded-full shrink-0"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="w-6 h-6 rounded-full bg-zinc-700 flex items-center justify-center shrink-0">
-                      <User className="h-3 w-3 text-zinc-400" />
-                    </div>
-                  )}
+                  <PlayerAvatar src={player.avatarmedium} name={player.name} className="h-6 w-6 rounded-full text-[10px]" />
                   <span className="text-text text-sm font-medium truncate flex-1">
                     {player.name}
                   </span>

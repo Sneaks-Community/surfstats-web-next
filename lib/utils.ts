@@ -210,3 +210,14 @@ export function mapImageUrl(baseUrl: string, map: string | null | undefined): st
 export function isSurfMap(map: string | null | undefined): map is `surf_${string}` {
   return !!map && map.startsWith('surf_');
 }
+/** Up to two initials for an avatar placeholder: the first letter or digit of the name's first two
+ * words, uppercased; `?` when there is none. */
+export function nameInitials(name: string | null | undefined): string {
+  const initials = (name ?? '')
+    .split(/\s+/)
+    .map((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? '')
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('');
+  return initials.toUpperCase() || '?';
+}

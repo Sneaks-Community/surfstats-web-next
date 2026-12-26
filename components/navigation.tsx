@@ -21,7 +21,8 @@ const navLinks = [
   { href: '/servers', label: 'Servers' },
 ];
 
-export function Navigation({ siteName }: { siteName: string }) {
+export function Navigation({ siteName, showServers }: { siteName: string; showServers: boolean }) {
+  const links = showServers ? navLinks : navLinks.filter((link) => link.href !== '/servers');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobilePlayersExpanded, setMobilePlayersExpanded] = useState(false);
   // Hover alone would keep the panel open after a child click, since the pointer is still on it
@@ -70,7 +71,7 @@ export function Navigation({ siteName }: { siteName: string }) {
             </Link>
             <div className="hidden lg:block ml-10">
               <div className="flex items-baseline space-x-4">
-                {navLinks.map((link) => (
+                {links.map((link) => (
                   link.children ? (
                     // Hover plus focus-within, so the panel is reachable by Tab
                     <div key={link.href} className="group relative">
@@ -164,7 +165,7 @@ export function Navigation({ siteName }: { siteName: string }) {
         <div className="lg:hidden border-t border-border bg-background-secondary max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
           <div className="px-4 py-4 space-y-4">
             <div className="flex flex-col space-y-2">
-              {navLinks.map((link) => (
+              {links.map((link) => (
                 link.children ? (
                   <div key={link.href} className="space-y-1">
                     <button

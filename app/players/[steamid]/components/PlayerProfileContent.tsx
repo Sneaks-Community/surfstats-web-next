@@ -1,7 +1,7 @@
 import Link from '@/components/Link';
 import { getSteamProfileUrl, type SteamAvatarSet } from '@/lib/steam';
 import { Trophy, Activity, Clock } from 'lucide-react';
-import Image from 'next/image';
+import PlayerAvatar from '@/components/PlayerAvatar';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 import { validatePlayerName } from '@/lib/validators';
 import CountryBadge from '@/components/CountryBadge';
@@ -97,35 +97,11 @@ export default function PlayerProfileContent({
                   rel="noopener noreferrer"
                   className="relative h-16 w-16 sm:h-24 sm:w-24 rounded-xl overflow-hidden border-4 border-surface flex-shrink-0"
                 >
-                  {avatar?.avatarfull ? (
-                    <Image
-                      src={avatar.avatarfull}
-                      alt={player.name}
-                      fill
-                      className="object-cover"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-surface-hover">
-                      <span className="text-4xl font-bold text-text-placeholder">{validatePlayerName(player.name).charAt(0).toUpperCase()}</span>
-                    </div>
-                  )}
+                  <PlayerAvatar src={avatar?.avatarfull} name={validatePlayerName(player.name)} alt={player.name} className="h-full w-full text-2xl sm:text-4xl" />
                 </a>
               ) : (
                 <div className="relative h-16 w-16 sm:h-24 sm:w-24 rounded-xl overflow-hidden border-4 border-surface bg-surface-hover flex-shrink-0">
-                  {avatar?.avatarfull ? (
-                    <Image
-                      src={avatar.avatarfull}
-                      alt={player.name}
-                      fill
-                      className="object-cover"
-                      unoptimized
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-surface-hover">
-                      <span className="text-4xl font-bold text-text-placeholder">{validatePlayerName(player.name).charAt(0).toUpperCase()}</span>
-                    </div>
-                  )}
+                  <PlayerAvatar src={avatar?.avatarfull} name={validatePlayerName(player.name)} alt={player.name} className="h-full w-full text-2xl sm:text-4xl" />
                 </div>
               );
             })()}

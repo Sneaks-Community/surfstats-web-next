@@ -6,6 +6,7 @@ import { ClientConfigProvider } from '@/lib/ClientConfigContext';
 import { ThemeProvider } from '@/lib/theme-context';
 import { generateThemeStyles } from '@/lib/theme-config';
 import { getSiteUrl } from '@/lib/site-url';
+import { getServerConfigs } from '@/lib/env';
 import { getMapImagesUrl, getDisplayTz, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/utils';
 
 // No startup work here (a layout can evaluate more than once per process); see instrumentation.ts.
@@ -79,18 +80,18 @@ export default async function RootLayout({children}: {children: React.ReactNode}
             <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-on-primary">
               Skip to content
             </a>
-            <Navigation siteName={SITE_NAME} />
+            <Navigation siteName={SITE_NAME} showServers={getServerConfigs().length > 0} />
             <main id="main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 glow-effect">
               {children}
             </main>
           <footer className="bg-background-secondary border-t border-border mt-auto relative">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-center text-text-muted text-sm">
-              <a href={process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://yourdomain.invalid'} className="hover:text-primary transition-colors">{process.env.NEXT_PUBLIC_MAIN_SITE_NAME || 'Main Site'}</a>
+              {process.env.NEXT_PUBLIC_MAIN_SITE_URL && (
+                <a href={process.env.NEXT_PUBLIC_MAIN_SITE_URL} className="hover:text-primary transition-colors">{process.env.NEXT_PUBLIC_MAIN_SITE_NAME || 'Main Site'}</a>
+              )}
+              {process.env.NEXT_PUBLIC_MAIN_SITE_URL && process.env.NEXT_PUBLIC_FOOTER_LINK_URL && <span className="mx-2">|</span>}
               {process.env.NEXT_PUBLIC_FOOTER_LINK_URL && (
-                <>
-                  <span className="mx-2">|</span>
-                  <a href={process.env.NEXT_PUBLIC_FOOTER_LINK_URL} className="hover:text-primary transition-colors">{process.env.NEXT_PUBLIC_FOOTER_LINK_TEXT || 'Link'}</a>
-                </>
+                <a href={process.env.NEXT_PUBLIC_FOOTER_LINK_URL} className="hover:text-primary transition-colors">{process.env.NEXT_PUBLIC_FOOTER_LINK_TEXT || 'Link'}</a>
               )}
             </div>
             <a href="https://github.com/Sneaks-Community/surfstats-web-next" target="_blank" rel="noopener noreferrer" className="absolute bottom-4 right-4 hover:text-primary transition-colors" title="GitHub">

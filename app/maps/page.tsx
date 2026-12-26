@@ -133,7 +133,8 @@ export default async function MapsPage({
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
                       referrerPolicy="no-referrer"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-surface/10 to-transparent" />
+                    {/* Dark at the bottom so the white name reads over bright, dark and missing images. */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 via-50% to-transparent" />
                     <div className="absolute bottom-2 left-3 right-3">
                       <h3 className="text-lg font-bold text-white truncate drop-shadow-lg">{map.mapname}</h3>
                       <span className={`inline-block mt-1 px-2 py-0.5 bg-black/50 backdrop-blur-sm text-xs font-semibold rounded-md ${tierColor.imageText}`}>

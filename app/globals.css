@@ -68,11 +68,11 @@
   background-size: 40px 40px;
 }
 
-/* Darker lines on light backgrounds, where the white ones vanish. */
+/* Darker lines on light backgrounds, where the white ones vanish; half-strength border, so they stay faint. */
 .light .grid-pattern {
   background-image:
-    linear-gradient(var(--color-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+    linear-gradient(color-mix(in oklab, var(--color-border) 50%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--color-border) 50%, transparent) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 

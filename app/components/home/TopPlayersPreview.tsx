@@ -1,5 +1,5 @@
 import Link from '@/components/Link';
-import Image from 'next/image';
+import PlayerAvatar from '@/components/PlayerAvatar';
 import CountryBadge from '@/components/CountryBadge';
 
 export interface TopPlayerEntry {
@@ -38,18 +38,7 @@ export default function TopPlayersPreview({ players }: { players: TopPlayerEntry
             >
               {p.rank}
             </span>
-            {p.avatar ? (
-              <Image
-                src={p.avatar}
-                alt={`${p.name || 'Player'}'s avatar`}
-                width={36}
-                height={36}
-                className="h-9 w-9 rounded-full shrink-0 bg-surface-hover"
-                unoptimized
-              />
-            ) : (
-              <span className="h-9 w-9 rounded-full shrink-0 bg-surface-hover" aria-hidden />
-            )}
+            <PlayerAvatar src={p.avatar} name={p.name} className="h-9 w-9 rounded-full text-xs" />
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium text-text truncate">{p.name || 'Unknown'}</div>
               <div className="mt-0.5">

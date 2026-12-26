@@ -160,7 +160,7 @@ export default async function MapProfilePage({
         <div className="absolute inset-0 z-0 opacity-60">
           <MapImage
             src={mapImageUrl(mapImagesUrl, map.mapname)}
-            alt={map.mapname}
+            alt=""
             unoptimized
             fill
             className="object-cover blur-sm"

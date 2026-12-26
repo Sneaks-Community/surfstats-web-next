@@ -1,5 +1,5 @@
 import Link from '@/components/Link';
-import Image from 'next/image';
+import PlayerAvatar from '@/components/PlayerAvatar';
 import SortLink from '@/components/SortLink';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 
@@ -91,16 +91,7 @@ function Row({ player, avatar }: { player: PlayerListEntry; avatar?: { avatarmed
         <span className="hidden sm:inline">#</span>{player.rank}
       </div>
       <div className="flex-1 min-w-0 flex items-center gap-2">
-        {avatar?.avatarmedium && (
-          <Image
-            src={avatar.avatarmedium}
-            alt={`${player.name}'s avatar`}
-            width={28}
-            height={28}
-            className="rounded-full shrink-0"
-            unoptimized
-          />
-        )}
+        <PlayerAvatar src={avatar?.avatarmedium} name={player.name} className="h-7 w-7 rounded-full text-[11px]" />
         <div className="min-w-0">
           <Link
             href={`/players/${player.steamid}`}
