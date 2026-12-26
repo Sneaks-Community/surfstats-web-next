@@ -12,9 +12,9 @@ import { getEnv } from './env';
 
 const { PLAYERS_LIST_WARM_PAGES, PLAYERS_LIST_WARM_INTERVAL_MS } = getEnv();
 
-// Warmed pages: a safety net at 3x the refresher's interval. Others: an uncached page costs ~0.7s.
+// Warmed pages: a safety net at 3x the refresher's interval. Others: short, as a miss costs under ~250ms.
 const WARMED_PAGE_TTL = Math.ceil((3 * PLAYERS_LIST_WARM_INTERVAL_MS) / 1000);
-const ON_DEMAND_PAGE_TTL = 900; // 15 minutes
+const ON_DEMAND_PAGE_TTL = 300; // 5 minutes
 
 /** `search` is the sanitized term; the default (no-search) listing passes `''`. */
 function playersListKey(page: number, search: string): string {
@@ -54,6 +54,30 @@ export async function getPlayerPageCeiling(): Promise<number> {
   return Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 }
 
+// Global rank of each score: 1 + the players with more points, summed from per-score counts
+// (~17k groups off the points index), so no window has to sort every player. Cast, since
+// MySQL returns SUM() as DECIMAL, which mysql2 reads as a string.
+const RANKS_CTE = `ranks AS (
+  SELECT points,
+    CAST(1 + COALESCE(SUM(c) OVER (ORDER BY points DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS SIGNED) AS \`rank\`
+  FROM (SELECT points, COUNT(*) AS c FROM ck_playerrank WHERE points > 0 GROUP BY points) grouped
+)`;
+
+// Full rows for the page's ids only. finishedmaps is the game server's column; a COUNT over
+// ck_playertimes cost ~5.5s per uncached page.
+const PAGE_ROWS = `
+  SELECT p.steamid, p.name, p.country, p.points, p.finishedmaps, p.lastseen, r.\`rank\`
+  FROM page
+  JOIN ck_playerrank p ON p.steamid = page.steamid
+  JOIN ranks r ON r.points = p.points
+  ORDER BY p.points DESC, p.steamid DESC`;
+
+const SEARCH_WHERE = 'points > 0 AND (name LIKE ? OR steamid LIKE ?)';
+
+// Index entries a search page may walk before scanning just the matches is cheaper: measured on
+// MySQL 8.4 and MariaDB 11.4/12.3 at ~1-1.6us per entry, against ~90ms plus a sort for the scan.
+const MAX_INDEX_WALK = 100_000;
+
 async function fetchPlayersInternal(
   page: number,
   sanitizedSearch: SearchQuery
@@ -62,64 +86,39 @@ async function fetchPlayersInternal(
 
   const limit = ITEMS_PER_PAGE;
   const offset = (page - 1) * limit;
+  const result = (players: PlayerRank[], total: number): PlayersResult => {
+    logger.debug(`[PlayerCache] Retrieved ${players.length} players (page ${page} of ${Math.ceil(total / limit)}, ${total} total)`);
+    return { players, total, totalPages: Math.ceil(total / limit) };
+  };
 
-  // RANK() OVER, not a correlated COUNT subquery: O(n log n) vs O(n^2). finishedmaps is the
-  // game server's column; a COUNT over ck_playertimes cost ~5.5s per uncached page.
-  let query: string;
-  const params: Array<string | number> = [];
-
-  if (sanitizedSearch) {
-    // Rank all points > 0 rows, then filter in the outer WHERE: RANK() runs after the inner WHERE,
-    // so filtering there would rank only the matches (1, 2, 3...), not the global rank.
-    query = `
-      SELECT
-        ranked.steamid, ranked.name, ranked.country, ranked.points,
-        ranked.finishedmaps, ranked.lastseen, ranked.\`rank\`
-      FROM (
-        SELECT
-          steamid, name, country, points, finishedmaps, lastseen,
-          RANK() OVER (ORDER BY points DESC) as \`rank\`
-        FROM ck_playerrank
-        WHERE points > 0
-      ) ranked
-      WHERE ranked.name LIKE ? OR ranked.steamid LIKE ?
-      ORDER BY ranked.points DESC, ranked.steamid DESC
-      LIMIT ? OFFSET ?
-    `;
-    params.push(`%${sanitizedSearch}%`, `%${sanitizedSearch}%`, limit, offset);
-  } else {
-    query = `
-      SELECT
-        ranked.steamid, ranked.name, ranked.country, ranked.points,
-        ranked.finishedmaps, ranked.lastseen, ranked.\`rank\`
-      FROM (
-        SELECT
-          steamid, name, country, points, finishedmaps, lastseen,
-          RANK() OVER (ORDER BY points DESC) as \`rank\`
-        FROM ck_playerrank
-        WHERE points > 0
-      ) ranked
-      ORDER BY ranked.points DESC, ranked.steamid DESC
-      LIMIT ? OFFSET ?
-    `;
-    params.push(limit, offset);
+  // The page's ids come off the points index (steamid is its PK suffix), not from full rows.
+  if (!sanitizedSearch) {
+    const [rows] = await pool.query<PlayerRank[]>(
+      `WITH page AS (
+        SELECT steamid FROM ck_playerrank WHERE points > 0
+        ORDER BY points DESC, steamid DESC LIMIT ? OFFSET ?
+      ), ${RANKS_CTE} ${PAGE_ROWS}`,
+      [limit, offset]
+    );
+    return result(rows, await getPlayerCountFromCache());
   }
 
-  const [rows] = await pool.query<PlayerRank[]>(query, params);
+  const like = `%${sanitizedSearch}%`;
+  const [countRows] = await pool.query<RowDataPacket[]>(`SELECT COUNT(*) as total FROM ck_playerrank WHERE ${SEARCH_WHERE}`, [like, like]);
+  const total: number = countRows[0].total;
+  if (offset >= total) return result([], total);
 
-  let total: number;
-  if (sanitizedSearch) {
-    const countQuery = `SELECT COUNT(*) as total FROM ck_playerrank WHERE points > 0 AND (name LIKE ? OR steamid LIKE ?)`;
-    const countParams = [`%${sanitizedSearch}%`, `%${sanitizedSearch}%`];
-    const [countRows] = await pool.query<RowDataPacket[]>(countQuery, countParams);
-    total = countRows[0].total;
-  } else {
-    total = await getPlayerCountFromCache();
-  }
-
-  logger.debug(`[PlayerCache] Retrieved ${rows.length} players (page ${page} of ${Math.ceil(total / limit)}, ${total} total)`);
-
-  return { players: rows, total, totalPages: Math.ceil(total / limit) };
+  // Walking the index in rank order reads about ranked/total entries per match, so sparse matches
+  // scan just the matches instead; the LIMIT keeps that subquery from being merged into a walk.
+  const walk = ((offset + limit) * (await getPlayerCountFromCache())) / total;
+  const pageIds = walk > MAX_INDEX_WALK
+    ? `SELECT steamid FROM (SELECT steamid, points FROM ck_playerrank WHERE ${SEARCH_WHERE} LIMIT 18446744073709551615) matches`
+    : `SELECT steamid FROM ck_playerrank WHERE ${SEARCH_WHERE}`;
+  const [rows] = await pool.query<PlayerRank[]>(
+    `WITH page AS (${pageIds} ORDER BY points DESC, steamid DESC LIMIT ? OFFSET ?), ${RANKS_CTE} ${PAGE_ROWS}`,
+    [like, like, limit, offset]
+  );
+  return result(rows, total);
 }
 
 export async function getPlayersFromCache(
