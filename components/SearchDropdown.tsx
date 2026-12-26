@@ -69,8 +69,8 @@ export function SearchDropdown() {
       const data = await fetchJson<SearchResponse>(`/api/search?q=${encodeURIComponent(searchQuery)}`, {
         signal: abortControllerRef.current.signal,
       });
+      // No setIsOpen here: a late response must not reopen a menu the user closed.
       setResults(data);
-      setIsOpen(true);
       setSelectedIndex(-1);
     } catch (error) {
       // Expected when a newer search cancels this one.
@@ -81,7 +81,6 @@ export function SearchDropdown() {
       setResults({ players: [], maps: [] });
       // Surface it: a 429/503 must not read as "no matches".
       setError(getErrorMessage(error));
-      setIsOpen(true);
     } finally {
       setIsLoading(false);
     }
@@ -146,6 +145,11 @@ export function SearchDropdown() {
           // Same as the form submit, but client-side.
           router.push(`/search?q=${encodeURIComponent(query)}`);
         }
+        setIsOpen(false);
+        setSelectedIndex(-1);
+        break;
+      case 'Tab':
+        setIsOpen(false);
         break;
       case 'Escape':
         e.preventDefault();
@@ -169,8 +173,11 @@ export function SearchDropdown() {
     }
   };
 
+  // The highlighted option belongs to the old text, so Enter must not open it after an edit.
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQuery(e.target.value);
+    setSelectedIndex(-1);
+    setIsOpen(true);
   };
 
   const handleInputFocus = () => {
