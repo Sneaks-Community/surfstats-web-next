@@ -3,6 +3,7 @@ import logger from './logger';
 import { getErrorMessage } from './errors';
 import { onShutdown } from './shutdown';
 import { getEnv } from './env';
+import { withTimeout } from './timeout';
 
 const {
   VALKEY_URL: valkeyUrl,
@@ -23,6 +24,10 @@ function reconnectStrategy(retries: number, cause: Error): number {
   return delay;
 }
 
+// Per command, after it is sent: node-redis's own default only covers unsent commands, so a server
+// that stops replying on an open connection would hang every caller. Cache reads are ~1ms.
+const COMMAND_TIMEOUT_MS = 2_000;
+
 // Built conditionally to satisfy the client's TypeScript socket types.
 const socketOptions: {
   tls?: true;
@@ -39,6 +44,7 @@ function createValkey() {
     username: valkeyUsername,
     password: valkeyPassword,
     socket: socketOptions,
+    commandOptions: { timeout: COMMAND_TIMEOUT_MS, rejectInFlight: true },
   });
 
   client.on('error', (err: Error) => {
@@ -78,11 +84,16 @@ function createValkey() {
     }
   })();
 
-  // quit() drains in-flight commands instead of the connection being reset on exit.
+  // quit() drains in-flight commands instead of the connection being reset on exit. Bounded: its
+  // QUIT skips `commandOptions`, so a server that stopped replying would hold shutdown forever.
   onShutdown('valkey-client', async () => {
-    if (client.isOpen) {
-      await client.quit();
+    if (!client.isOpen) return;
+    try {
+      await withTimeout(client.quit(), COMMAND_TIMEOUT_MS, `QUIT timed out after ${COMMAND_TIMEOUT_MS}ms`);
       logger.info('[Valkey] Connection closed gracefully');
+    } catch (error) {
+      client.destroy();
+      logger.warn(`[Valkey] Connection destroyed without draining: ${getErrorMessage(error)}`);
     }
   });
 
