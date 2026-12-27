@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import Link from '@/components/Link';
+import { ZoneGroupBadge } from '@/components/RecordBadges';
 import { Trophy, Clock } from 'lucide-react';
 import MapImage from '@/components/MapImage';
 import { formatTime, mapImageUrl } from '@/lib/utils';
@@ -79,11 +80,7 @@ function Chip({ item, mapImagesUrl }: { item: TickerItem; mapImagesUrl: string }
           >
             {item.map}
           </Link>
-          {item.bonus != null && (
-            <span className="text-[10px] bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-1.5 py-0.5 rounded whitespace-nowrap">
-              B{item.bonus}
-            </span>
-          )}
+          {item.bonus != null && <ZoneGroupBadge zonegroup={item.bonus} />}
         </div>
         <div className="flex items-center gap-1.5 text-xs text-text-muted whitespace-nowrap">
           <Link

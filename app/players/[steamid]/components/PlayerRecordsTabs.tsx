@@ -417,7 +417,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
               >
                 <Icon className={`h-4 w-4 sm:h-5 sm:w-5 ${isActive ? tab.color : ''}`} />
                 <span className="font-medium text-xs sm:text-sm">{tab.label}</span>
-                <span className="bg-surface-active text-text-muted text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full">
+                <span className="bg-surface-active text-text-muted text-xs px-1.5 sm:px-2 py-0.5 rounded-full">
                   {getTabCount(tab.id) ?? '–'}
                 </span>
                 {isActive && (
@@ -445,7 +445,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
               >
                 <Icon className={`h-4 w-4 ${isActive ? 'text-primary-500' : ''}`} />
                 <span className="text-xs sm:text-sm">{filter.label}</span>
-                <span className="bg-surface-active text-text-muted text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full">
+                <span className="bg-surface-active text-text-muted text-xs px-1.5 sm:px-2 py-0.5 rounded-full">
                   {filter.count ?? '–'}
                 </span>
                 {isActive && (

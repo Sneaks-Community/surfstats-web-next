@@ -41,9 +41,9 @@ export default function StatTile({ icon: Icon, value, label, detail, href, onCli
         <Icon className="h-5 w-5 sm:h-6 sm:w-6 xl:h-5 xl:w-5" />
       </span>
       <span className="block min-w-0 max-w-full">
-        {/* Smaller in the dense 6-up xl layout so totals fit; truncate + title catch wider ones. */}
+        {/* Dense xl row: smaller values so totals fit, and captions keep two lines so values align when one wraps. */}
         <span className="block text-xl sm:text-2xl xl:text-base font-bold text-text leading-tight tabular-nums truncate" title={display}>{display}</span>
-        <span className="block text-xs xl:text-[10px] text-text-muted uppercase tracking-wider xl:tracking-normal font-semibold mt-0.5 sm:whitespace-nowrap">{label}</span>
+        <span className="block text-xs text-text-muted uppercase tracking-wider xl:tracking-normal font-semibold mt-0.5 xl:min-h-8">{label}</span>
         {detail && <span className="block text-xs text-text-muted truncate mt-0.5" title={detail}>{detail}</span>}
       </span>
     </>

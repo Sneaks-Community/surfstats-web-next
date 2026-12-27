@@ -51,6 +51,17 @@
   --animate-barber-pole: barber-pole 4s linear infinite;
 }
 
+/* Accent selection with the fill's paired text, whose contrast lib/theme-config.ts guarantees per palette. */
+::selection {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+input,
+textarea {
+  caret-color: var(--color-primary);
+}
+
 /* Subtle radial gradient for depth. */
 .bg-gradient-radial {
   background: radial-gradient(
