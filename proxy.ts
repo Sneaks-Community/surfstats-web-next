@@ -7,10 +7,12 @@ import { cacheUnavailableHtml, tooManyRequestsHtml } from '@/lib/cache-unavailab
 import { STATIC_SECURITY_HEADERS, contentSecurityPolicy } from '@/lib/security-headers';
 
 // next.config.ts headers() only reach rendered routes, so each short-circuit below carries the
-// security headers itself. None contains a script, hence no nonce.
+// security headers itself. None contains a script, hence no nonce. Each depends on the caller, not
+// the URL, so no-store keeps a shared cache from serving one caller's refusal to everyone.
 const shortCircuitHeaders: Record<string, string> = {
   ...STATIC_SECURITY_HEADERS,
   'Content-Security-Policy': contentSecurityPolicy(),
+  'Cache-Control': 'no-store',
 };
 
 // Runs on the Node.js runtime so it can reuse the node-redis Valkey client (unavailable on Edge).
@@ -50,7 +52,7 @@ export async function proxy(request: NextRequest) {
     if (isApi) {
       return NextResponse.json(
         { error: 'Service temporarily unavailable' },
-        { status: 503, headers: { ...shortCircuitHeaders, 'Retry-After': '5', 'Cache-Control': 'no-store' } }
+        { status: 503, headers: { ...shortCircuitHeaders, 'Retry-After': '5' } }
       );
     }
     return new NextResponse(cacheUnavailableHtml(), {
@@ -59,7 +61,6 @@ export async function proxy(request: NextRequest) {
         ...shortCircuitHeaders,
         'content-type': 'text/html; charset=utf-8',
         'Retry-After': '5',
-        'Cache-Control': 'no-store',
         'X-Robots-Tag': 'noindex',
       },
     });
