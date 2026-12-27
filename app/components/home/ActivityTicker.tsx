@@ -68,9 +68,9 @@ function Chip({ item, mapImagesUrl }: { item: TickerItem; mapImagesUrl: string }
       <div className="flex flex-col gap-0.5 min-w-0">
         <div className="flex items-center gap-1.5">
           {isRecord ? (
-            <Trophy className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden />
+            <Trophy className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden />
           ) : (
-            <Clock className="h-3.5 w-3.5 text-blue-400 shrink-0" aria-hidden />
+            <Clock className="h-3.5 w-3.5 text-blue-700 dark:text-blue-400 shrink-0" aria-hidden />
           )}
           <span className="sr-only">{isRecord ? 'Record on' : 'Completion of'}</span>
           <Link
@@ -88,7 +88,7 @@ function Chip({ item, mapImagesUrl }: { item: TickerItem; mapImagesUrl: string }
         <div className="flex items-center gap-1.5 text-xs text-text-muted whitespace-nowrap">
           <Link
             href={`/players/${item.steamid}`}
-            className="hover:text-text transition-colors"
+            className="inline-block py-1 -my-1 hover:text-text transition-colors"
           >
             {item.name || 'Unknown'}
           </Link>

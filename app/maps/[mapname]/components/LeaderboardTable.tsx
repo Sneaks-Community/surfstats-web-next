@@ -51,7 +51,9 @@ const RecordRow = ({ row }: { row: LeaderboardRow }) => {
     <td className="px-2 sm:px-4 py-2 whitespace-nowrap">
       <Link
         href={`/players/${row.steamid}`}
-        className="text-primary hover:text-primary font-medium transition-colors text-base"
+        title={validatePlayerName(row.name)}
+        // Capped on phones so the time column stays in view.
+        className="block max-w-36 sm:max-w-none truncate text-primary hover:text-primary font-medium transition-colors text-base"
       >
         {validatePlayerName(row.name)}
       </Link>
@@ -128,7 +130,7 @@ export default function LeaderboardTable({
         <table className="min-w-full divide-y divide-border">
           <thead className="bg-surface/50">
             <tr>
-              <SortableTh label="Rank" field="rank" className="w-24" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
+              <SortableTh label="Rank" field="rank" className="w-14 sm:w-24" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Player" field="player" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Time" field="time" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Diff" field="wrDiff" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />

@@ -92,7 +92,7 @@ export function Navigation({ siteName, showServers }: { siteName: string; showSe
                       
                       {/* Panel uses visibility so its links leave the tab order until shown */}
                       <div
-                        className={`invisible absolute left-0 mt-0 w-48 rounded-md shadow-lg bg-surface border border-border ring-1 ring-black ring-opacity-5 ${
+                        className={`invisible absolute left-0 mt-0 w-48 rounded-md shadow-lg bg-surface border border-border ${
                           dropdownDismissed ? '' : 'group-hover:visible group-focus-within:visible'
                         }`}
                       >

@@ -120,7 +120,7 @@ export default async function MapsPage({
       <NavigationPendingProvider>
         <PendingContent className="space-y-6" fallback={<SkeletonScreen label="Loading maps..."><MapsGridSkeleton count={paginatedMaps.length || ITEMS_PER_PAGE} /></SkeletonScreen>}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {paginatedMaps.map((map) => {
+            {paginatedMaps.map((map, i) => {
               const tierColor = getTierColor(map.tier);
               return (
                 <Link href={`/maps/${map.mapname}`} key={map.mapname} className="group block bg-surface border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-colors">
@@ -130,6 +130,7 @@ export default async function MapsPage({
                       alt={map.mapname}
                       unoptimized
                       fill
+                      loading={i < 4 ? 'eager' : undefined} // first row: the LCP image
                       className="object-cover group-hover:scale-105 transition-transform duration-300"
                       referrerPolicy="no-referrer"
                     />

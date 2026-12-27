@@ -351,11 +351,11 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
   // Get color for WR diff percentage
   const getDiffColor = (percent: number | null): string => {
     if (percent === null) return 'text-text-muted';
-    if (percent < 5) return 'text-emerald-400';
-    if (percent < 15) return 'text-lime-400';
-    if (percent < 25) return 'text-yellow-400';
-    if (percent < 50) return 'text-orange-400';
-    return 'text-red-400';
+    if (percent < 5) return 'text-emerald-800 dark:text-emerald-400';
+    if (percent < 15) return 'text-lime-800 dark:text-lime-400';
+    if (percent < 25) return 'text-yellow-800 dark:text-yellow-400';
+    if (percent < 50) return 'text-orange-800 dark:text-orange-400';
+    return 'text-red-800 dark:text-red-400';
   };
 
   // Loaded list length, else the authoritative overview count, so badges are right before load.
@@ -668,8 +668,8 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                       <div className="sm:w-20 sm:text-right sm:flex sm:items-center sm:justify-end">
                         <span className={`text-xs px-2 py-0.5 rounded-full ${
                           record.mapType === 'staged'
-                            ? 'bg-orange-500/20 text-orange-400'
-                            : 'bg-blue-500/20 text-blue-400'
+                            ? 'bg-orange-500/20 text-orange-800 dark:text-orange-400'
+                            : 'bg-blue-500/20 text-blue-800 dark:text-blue-400'
                         }`}>
                           {record.mapType === 'staged' ? 'Staged' : 'Linear'}
                         </span>

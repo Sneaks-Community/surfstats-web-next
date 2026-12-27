@@ -16,6 +16,9 @@ import MapChartGrid from './components/charts/MapChartGrid';
 import { findMapNameIgnoringCase, getAllMapMetadataFromCache, getMapMetadataFromCache, type MapMetadata } from '@/lib/map-cache';
 import { getMapChartDataFromCache, getPercentileTimesFromCache } from '@/lib/map-stats-cache';
 
+// Opaque base under a tinted chip, so the blurred map art behind the header cannot drop its contrast.
+const OnSurface = ({ children }: { children: React.ReactNode }) => <span className="rounded-full bg-surface">{children}</span>;
+
 export async function generateMetadata({ params }: { params: Promise<{ mapname: string }> }) {
   const { mapname } = await params;
   const validMapname = validateMapName(decodePageParam(mapname));
@@ -182,24 +185,24 @@ export default async function MapProfilePage({
           
           <div className="flex-1 w-full">
             <div className="flex flex-wrap items-center gap-3 mb-3">
-              <TierBadge tier={map.tier} variant="full" className="rounded-full" />
+              <OnSurface><TierBadge tier={map.tier} variant="full" className="rounded-full" /></OnSurface>
               {isStagedMap(map) ? (
-                <span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <OnSurface><span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <Layers className="h-3 w-3" /> {map.stages} Stages
-                </span>
+                </span></OnSurface>
               ) : map.checkpoints > 0 ? (
-                <span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <OnSurface><span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <MapIcon className="h-3 w-3" /> {map.checkpoints} Checkpoints
-                </span>
+                </span></OnSurface>
               ) : (
-                <span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <OnSurface><span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <MapIcon className="h-3 w-3" /> Linear
-                </span>
+                </span></OnSurface>
               )}
               {map.bonuses > 0 && (
-                <span className="px-3 py-1 bg-purple-500/20 text-purple-400 border border-purple-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                <OnSurface><span className="px-3 py-1 bg-purple-500/20 text-purple-800 dark:text-purple-400 border border-purple-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                   <Target className="h-3 w-3" /> {map.bonuses} Bonus{map.bonuses !== 1 ? 'es' : ''}
-                </span>
+                </span></OnSurface>
               )}
             </div>
             

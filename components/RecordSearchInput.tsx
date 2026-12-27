@@ -50,7 +50,7 @@ export default function RecordSearchInput({
   }
 
   return (
-    <div className="relative flex-1 max-w-xs">
+    <div className="relative flex-1 min-w-48 max-w-xs">
       <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
         <Search className="h-3.5 w-3.5 text-text-placeholder" />
       </div>

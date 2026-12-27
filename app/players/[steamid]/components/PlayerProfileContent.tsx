@@ -5,7 +5,7 @@ import PlayerAvatar from '@/components/PlayerAvatar';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 import { validatePlayerName } from '@/lib/validators';
 import CountryBadge from '@/components/CountryBadge';
-import { getCountryCodeFromName, UNKNOWN_COUNTRY_CODE } from '@/lib/countries';
+import { getCountryCodeFromName, getPrimaryCountryName, UNKNOWN_COUNTRY_CODE } from '@/lib/countries';
 import PageTabs from '@/components/PageTabs';
 import PlayerRecordsTabs from './PlayerRecordsTabs';
 import ProgressBar from '@/components/ProgressBar';
@@ -84,7 +84,7 @@ export default function PlayerProfileContent({
   // Above the Overview | Times tabs, so the player stays on screen on both.
   const profileHeader = (
     <div className="bg-surface border border-border rounded-xl overflow-hidden">
-      <div className="h-20 bg-gradient-to-r from-primary-900 to-background-secondary"></div>
+      <div className="h-20 bg-gradient-to-r from-primary-200 dark:from-primary-900 to-background-secondary"></div>
         <div className="px-4 sm:px-6 pb-4 relative">
           <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-end -mt-8 sm:-mt-10 mb-4">
             {(() => {
@@ -138,7 +138,7 @@ export default function PlayerProfileContent({
                         className="flex items-center gap-2 hover:opacity-80 transition-opacity"
                       >
                         <CountryBadge countryCode={player.country} showName={false} />
-                        <span>{player.country}</span>
+                        <span>{getPrimaryCountryName(countryCode) ?? player.country}</span>
                       </Link>
                     );
                   })()
