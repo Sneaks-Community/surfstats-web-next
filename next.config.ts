@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
     ];
   },
   output: 'standalone',
+  experimental: {
+    // No route reads a body, yet Next buffers up to this much of one before proxy.ts runs (default 10 MiB).
+    proxyClientMaxBodySize: '1kb',
+  },
 };
 
 export default nextConfig;

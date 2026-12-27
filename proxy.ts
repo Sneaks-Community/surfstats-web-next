@@ -23,6 +23,11 @@ export const config = {
 };
 
 export async function proxy(request: NextRequest) {
+  // The app only serves reads. First, so a refusal costs no Valkey round-trip.
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new NextResponse(null, { status: 405, headers: { ...shortCircuitHeaders, Allow: 'GET, HEAD' } });
+  }
+
   const { pathname } = request.nextUrl;
   // Decoded, so an encoded `/%61pi/...` meets the API gates whatever Next's router decodes.
   let decoded = pathname;
