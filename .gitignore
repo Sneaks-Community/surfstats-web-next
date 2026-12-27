@@ -16,3 +16,7 @@ docker-compose.yml
 /playwright-report/
 /test-results/
 /blob-report/
+/PRODUCT.md
+/DESIGN.md
+/.impeccable/
+/.github/hooks/impeccable.json
