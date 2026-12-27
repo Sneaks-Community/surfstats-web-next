@@ -30,6 +30,8 @@ A modern, fast, and responsive web interface for displaying player statistics, m
 
 > [!IMPORTANT]
 > In production, **strip `x-prerender-revalidate` from all incoming requests** at the reverse proxy and block direct public access to the app port. The published Docker image contains the preview ID that Next.js uses to recognize [on-demand revalidation requests](https://nextjs.org/docs/app/guides/incremental-static-regeneration#caveats). These requests skip `proxy.ts`, including the rate limiter and API origin check.
+>
+> Also **don't forward WebSocket upgrades**: strip the `Upgrade` header. The app uses none, and when Next.js refuses or cannot route an upgrade it leaves the connection open, so each such request holds a socket until the app restarts. Traefik, Caddy and HAProxy forward upgrades by default; nginx does only if your config sets `proxy_set_header Upgrade`.
 
 ## Configuration
 
