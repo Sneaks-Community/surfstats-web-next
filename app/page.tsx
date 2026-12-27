@@ -103,7 +103,7 @@ export default async function Home() {
       {/* Grouped with the stats so the ticker reads as part of that block, not its own section. */}
       {stats && (
         <section className="space-y-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             <StatTile icon={Users} value={stats.playerCount} label="Total Players" accent="primary" />
             <StatTile icon={Activity} value={stats.playersMonth} label="Active (30d)" accent="secondary" />
             <StatTile icon={Trophy} value={stats.totalPoints} label="Total Points" accent="primary" />

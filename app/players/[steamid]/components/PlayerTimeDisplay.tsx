@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Clock } from "lucide-react";
+import StatTile from "@/components/StatTile";
 import { formatPlaytime, formatPlaytimeToggle } from "@/lib/utils";
 
 interface PlayerTimeDisplayProps {
@@ -12,17 +13,13 @@ export default function PlayerTimeDisplay({ totalSeconds }: PlayerTimeDisplayPro
   const [showDays, setShowDays] = useState(true);
 
   return (
-    <button
-      type="button"
-      className="bg-surface border border-border rounded-xl p-3 flex flex-col items-center justify-center md:col-start-4 md:col-span-1 cursor-pointer hover:bg-surface-hover transition-colors"
+    <StatTile
+      icon={Clock}
+      value={showDays ? formatPlaytime(totalSeconds) : formatPlaytimeToggle(totalSeconds)}
+      label="Time Played"
+      accent="secondary"
       onClick={() => setShowDays(!showDays)}
-      aria-label={`Time played, showing ${showDays ? 'days' : 'hours'}. Activate to switch.`}
-    >
-      <Clock className="w-8 h-8 text-purple-500 mb-2" />
-      <span className="text-2xl font-bold text-text">
-        {showDays ? formatPlaytime(totalSeconds) : formatPlaytimeToggle(totalSeconds)}
-      </span>
-      <span className="text-xs text-text-muted">Time Played</span>
-    </button>
+      ariaLabel={`Time played, showing ${showDays ? 'days' : 'hours'}. Activate to switch.`}
+    />
   );
 }

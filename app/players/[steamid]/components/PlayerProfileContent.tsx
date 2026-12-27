@@ -7,6 +7,7 @@ import { validatePlayerName } from '@/lib/validators';
 import CountryBadge from '@/components/CountryBadge';
 import { getCountryCodeFromName, getPrimaryCountryName, UNKNOWN_COUNTRY_CODE } from '@/lib/countries';
 import PageTabs from '@/components/PageTabs';
+import StatTile from '@/components/StatTile';
 import PlayerRecordsTabs from './PlayerRecordsTabs';
 import ProgressBar from '@/components/ProgressBar';
 import ChartEmptyState from '@/components/ChartEmptyState';
@@ -148,27 +149,15 @@ export default function PlayerProfileContent({
             </div>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-[1fr_1fr_1fr_1fr_2fr] gap-2">
-            <div className="bg-surface border border-border rounded-xl p-3 flex flex-col items-center justify-center">
-              <Trophy className="w-8 h-8 text-yellow-500 mb-2" />
-              <span className="text-2xl font-bold text-text">{player.rank === null ? 'Unranked' : `#${player.rank}`}</span>
-              <span className="text-xs text-text-muted">Global Rank</span>
-            </div>
-            <div className="bg-surface border border-border rounded-xl p-3 flex flex-col items-center justify-center">
-              <Activity className="w-8 h-8 text-blue-500 mb-2" />
-              <span className="text-2xl font-bold text-text">{counts.maps.toLocaleString()}</span>
-              <span className="text-xs text-text-muted">Maps Completed</span>
-            </div>
-            <div className="bg-surface border border-border rounded-xl p-3 flex flex-col items-center justify-center">
-              <Clock className="w-8 h-8 text-green-500 mb-2" />
-              <span className="text-2xl font-bold text-text">{player.points.toLocaleString()}</span>
-              <span className="text-xs text-text-muted">Points</span>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-[1fr_1fr_1fr_1fr_2fr] gap-2">
+            <StatTile icon={Trophy} value={player.rank === null ? 'Unranked' : `#${player.rank}`} label="Global Rank" accent="primary" />
+            <StatTile icon={Activity} value={counts.maps} label="Maps Completed" accent="secondary" />
+            <StatTile icon={Clock} value={player.points} label="Points" accent="primary" />
             {playtimeData && playtimeData.totalSeconds > 0 ? (
               <PlayerTimeDisplay totalSeconds={playtimeData.totalSeconds} />
             ) : null}
-            {/* Progress bars, stacked in one container right of Time Played */}
-            <div className="bg-surface border border-border rounded-xl p-3 col-span-2 md:col-start-5 md:row-start-1 flex flex-col justify-center space-y-3">
+            {/* Progress bars: below the tiles, beside them from xl where four tiles fit at a third of the width. */}
+            <div className="bg-surface border border-border rounded-xl p-3 col-span-2 lg:col-span-4 xl:col-span-1 xl:col-start-5 xl:row-start-1 flex flex-col justify-center space-y-3">
               <ProgressBar label="Map" current={counts.maps} total={totals.totalMaps} color="blue" />
               <ProgressBar label="Bonus" current={counts.bonuses} total={totals.totalBonuses} color="purple" />
               <ProgressBar label="Stage" current={counts.stages} total={totals.totalStages} color="orange" />
