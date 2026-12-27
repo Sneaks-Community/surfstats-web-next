@@ -77,3 +77,27 @@ describe('getClientIp', () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('rateLimitKey', () => {
+  it('keys IPv6 by its /64, whatever the spelling', async () => {
+    const { rateLimitKey } = await load();
+
+    const key = '2001:db8:1:2::/64';
+    expect(rateLimitKey('2001:db8:1:2::1')).toBe(key);
+    expect(rateLimitKey('2001:DB8:1:2:ffff:ffff:ffff:ffff')).toBe(key);
+    expect(rateLimitKey('2001:0db8:0001:0002:0:0:0:1')).toBe(key);
+    expect(rateLimitKey('2001:db8:1:2::1.2.3.4')).toBe(key);
+    expect(rateLimitKey('2001:db8:1:2::1%eth0')).toBe(key);
+    expect(rateLimitKey('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64');
+    expect(rateLimitKey('2001:db8::')).toBe('2001:db8:0:0::/64');
+  });
+
+  // One ::/64 bucket would merge every IPv4-mapped client.
+  it('keeps IPv4, ::/64 addresses and non-addresses as they are', async () => {
+    const { rateLimitKey } = await load();
+
+    for (const ip of ['8.8.8.8', '::ffff:8.8.8.8', '::ffff:1.1.1.1', '::1', 'unknown', '']) {
+      expect(rateLimitKey(ip)).toBe(ip);
+    }
+  });
+});

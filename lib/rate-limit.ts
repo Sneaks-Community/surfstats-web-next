@@ -4,7 +4,7 @@ import { RateLimiterMemory, RateLimiterRedis, RateLimiterRes } from 'rate-limite
 import client from './valkey';
 import logger from './logger';
 import { getErrorMessage } from './errors';
-import { getClientIp } from './client-ip';
+import { getClientIp, rateLimitKey } from './client-ip';
 import { getEnv } from './env';
 
 // Fixed-window per-IP limiter in Valkey. Cache keys embed user input (page, q, pageSize), so
@@ -39,7 +39,7 @@ function buildLimiter(scope: RateLimitScope): RateLimiterRedis {
   return new RateLimiterRedis({
     storeClient: client,
     useRedisPackage: true,
-    // Keys: `surfstats:ratelimit:<scope>:<ip>`, under the app-wide prefix.
+    // Keys: `surfstats:ratelimit:<scope>:<ip>` (IPv6 by /64), under the app-wide prefix.
     keyPrefix: `surfstats:ratelimit:${scope}`,
     points,
     duration: WINDOW_SECONDS,
@@ -93,7 +93,7 @@ export async function checkRateLimit(
   const path = request.nextUrl.pathname;
 
   try {
-    const res = await limiters[scope].consume(ip);
+    const res = await limiters[scope].consume(rateLimitKey(ip));
     // Log the last quarter so the trace shows what spent the budget.
     if (res.remainingPoints < limit / 4) {
       logger.debug(

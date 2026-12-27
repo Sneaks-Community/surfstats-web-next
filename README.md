@@ -116,7 +116,7 @@ Analytics is opt-in: it is enabled only when `ANALYTICS_MYSQL_HOST` or `ANALYTIC
 
 `/api/health` is a public liveness probe that returns `{"status":"ok"}` and nothing else. It has no configuration. It deliberately does not check MySQL or Valkey: a failing Docker `HEALTHCHECK` restarts the web container, which cannot fix a database outage and would only flap while the app is otherwise serving its graceful "temporarily unavailable" page. Each dependency has its own healthcheck for that. Note that "healthy" means the process is answering, not that the cache has finished warming.
 
-Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate-limiter-flexible) against Valkey, keyed `surfstats:ratelimit:<scope>:<ip>`. If Valkey is unreachable it falls back to an in-process counter with the same budget, so an outage degrades the limiter to per-instance accounting rather than dropping it.
+Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate-limiter-flexible) against Valkey, keyed `surfstats:ratelimit:<scope>:<ip>`, with an IPv6 client counted by its /64 (one host usually holds the whole block). If Valkey is unreachable it falls back to an in-process counter with the same budget, so an outage degrades the limiter to per-instance accounting rather than dropping it.
 
 ### Database load
 

@@ -1,4 +1,5 @@
 import 'server-only';
+import { isIPv6 } from 'node:net';
 import type { NextRequest } from 'next/server';
 import logger from './logger';
 import { getEnv } from './env';
@@ -32,4 +33,19 @@ export function getClientIp(request: NextRequest): string | null {
   if (!trusted) warnUntrusted(Boolean(fallback));
   if (forwarded === null && realIp === null) return null;
   return trusted || fallback || '';
+}
+
+/** Rate-limit key: IPv6 by its /64, since one host can rotate through the whole block; others unchanged. */
+export function rateLimitKey(ip: string): string {
+  const address = ip.split('%')[0]; // URL rejects a zone id
+  if (!isIPv6(address)) return ip;
+  // Canonical form: lowercase, no leading zeros, a dotted IPv4 tail as two hex groups.
+  const canonical = new URL(`http://[${address}]`).hostname.slice(1, -1);
+  const [head, tail] = canonical.split('::').map(part => (part ? part.split(':') : []));
+  const groups = canonical.includes('::')
+    ? [...head, ...Array<string>(8 - head.length - tail.length).fill('0'), ...tail]
+    : head;
+  const prefix = groups.slice(0, 4).join(':');
+  // ::/64 holds IPv4-mapped and loopback addresses, so one bucket there would merge unrelated clients.
+  return prefix === '0:0:0:0' ? ip : `${prefix}::/64`;
 }
