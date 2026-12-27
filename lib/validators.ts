@@ -32,6 +32,16 @@ export const searchQuerySchema = z
     return sanitized;
   });
 
+/** Pages get route params percent-encoded (`%3A` for `:`), unlike route handlers. A malformed escape
+ * comes back as-is, so the validator rejects it instead of the page throwing. */
+export function decodePageParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function validateSteamId(steamid: string): string | null {
   const result = steamIdSchema.safeParse(steamid);
   return result.success ? result.data : null;

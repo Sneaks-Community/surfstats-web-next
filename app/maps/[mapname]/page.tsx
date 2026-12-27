@@ -6,7 +6,7 @@ import { Map as MapIcon, Users, Layers, Target, Download, Trophy, Medal, Award, 
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
 import StatTile from '@/components/StatTile';
-import { validateMapName, validatePlayerName } from '@/lib/validators';
+import { decodePageParam, validateMapName, validatePlayerName } from '@/lib/validators';
 import { mapImageUrl, getMapImagesUrl, isStagedMap, formatTime, relatedMaps, SITE_NAME } from '@/lib/utils';
 import logger from '@/lib/logger';
 import MapRecordsTabs from './components/MapRecordsTabs';
@@ -18,8 +18,7 @@ import { getMapChartDataFromCache, getPercentileTimesFromCache } from '@/lib/map
 
 export async function generateMetadata({ params }: { params: Promise<{ mapname: string }> }) {
   const { mapname } = await params;
-  // Next has already decoded route params; a second decode throws on `%`.
-  const validMapname = validateMapName(mapname);
+  const validMapname = validateMapName(decodePageParam(mapname));
 
   if (!validMapname) {
     return { title: 'Map Not Found' };
@@ -117,7 +116,7 @@ export default async function MapProfilePage({
   params: Promise<{ mapname: string }>;
 }) {
   const { mapname } = await params;
-  const validMapname = validateMapName(mapname);
+  const validMapname = validateMapName(decodePageParam(mapname));
   if (!validMapname) {
     notFound();
   }

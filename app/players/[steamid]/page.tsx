@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { getSteamProfilesFromCache } from '@/lib/steam';
-import { validateSteamId } from '@/lib/validators';
+import { decodePageParam, validateSteamId } from '@/lib/validators';
 import { getTotalsFromCache } from '@/lib/map-cache';
 import { getPlayerTimeOnServerFromCache, getActivityHeatmapFromCache, getPlayerMapEngagementFromCache } from '@/lib/player-analytics';
 import { getTierDistributionFromCache } from '@/lib/map-cache';
@@ -31,8 +31,7 @@ function padTierDistribution(rows: TierDistributionRow[], maxTier: number): Tier
 
 export async function generateMetadata({ params }: { params: Promise<{ steamid: string }> }) {
   const { steamid } = await params;
-  // Next has already decoded route params; a second decode throws on `%`.
-  const validSteamId = validateSteamId(steamid);
+  const validSteamId = validateSteamId(decodePageParam(steamid));
   
   if (!validSteamId) {
     return {
@@ -81,7 +80,7 @@ export default async function PlayerProfilePage({
 }) {
   const { steamid } = await params;
   // No fallback to the raw param: the guard would then only reject ''.
-  const validSteamId = validateSteamId(steamid);
+  const validSteamId = validateSteamId(decodePageParam(steamid));
   if (!validSteamId) {
     notFound();
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_SEARCH,
+  decodePageParam,
   validateMapName,
   validatePlayerName,
   validateRecordSort,
@@ -96,5 +97,22 @@ describe('validateRecordSort', () => {
     expect(validateRecordSort('name; DROP TABLE ck_playertimes', 'asc')).toBeNull();
     expect(validateRecordSort('time', 'sideways')).toBeNull();
     expect(validateRecordSort('', null)).toBeNull();
+  });
+});
+
+// Pages get route params percent-encoded (`/players/STEAM_1:0:5` arrives as `STEAM_1%3A0%3A5`).
+describe('decodePageParam', () => {
+  it('decodes an encoded SteamID so it validates', () => {
+    expect(validateSteamId(decodePageParam('STEAM_1%3A1%3A572471663'))).toBe('STEAM_1:1:572471663');
+  });
+
+  it('leaves plain values unchanged', () => {
+    expect(decodePageParam('surf_frost')).toBe('surf_frost');
+  });
+
+  it('returns a malformed escape as-is for the validator to reject, without throwing', () => {
+    expect(decodePageParam('%')).toBe('%');
+    expect(validateSteamId(decodePageParam('%'))).toBeNull();
+    expect(validateMapName(decodePageParam('surf_%zz'))).toBeNull();
   });
 });
