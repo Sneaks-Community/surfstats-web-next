@@ -28,6 +28,9 @@ A modern, fast, and responsive web interface for displaying player statistics, m
 * **A reverse proxy** in front of the app, setting `x-forwarded-for` (or another client-IP header named by `TRUSTED_CLIENT_IP_HEADER`).
 * **Node.js >= 24** for a non-Docker deployment (see `.nvmrc`).
 
+> [!IMPORTANT]
+> In production, **strip `x-prerender-revalidate` from all incoming requests** at the reverse proxy and block direct public access to the app port. The published Docker image contains the preview ID that Next.js uses to recognize [on-demand revalidation requests](https://nextjs.org/docs/app/guides/incremental-static-regeneration#caveats). These requests skip `proxy.ts`, including the rate limiter and API origin check.
+
 ## Configuration
 
 The application is configured using environment variables. You can set these in a `.env` file for local development or in your `docker-compose.yml` for production.
