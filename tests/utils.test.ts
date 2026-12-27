@@ -134,6 +134,15 @@ describe('isSurfMap', () => {
     expect(isSurfMap('workshop/123/surf_beginner')).toBe(false);
     expect(isSurfMap(undefined)).toBe(false);
   });
+
+  // The name comes from a game server's reply and becomes a link, so only map-page names pass.
+  it('rejects names no map page can have', () => {
+    expect(isSurfMap('surf_beginner/../../players')).toBe(false);
+    expect(isSurfMap('surf_beginner/../..//evil.example/x')).toBe(false);
+    expect(isSurfMap('surf_beginner\u00a0')).toBe(false);
+    expect(isSurfMap(`surf_${'a'.repeat(123)}`)).toBe(true);
+    expect(isSurfMap(`surf_${'a'.repeat(124)}`)).toBe(false);
+  });
 });
 
 describe('sortRecords and matchesQuery', () => {

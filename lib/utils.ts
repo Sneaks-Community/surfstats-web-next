@@ -206,9 +206,14 @@ export function mapImageUrl(baseUrl: string, map: string | null | undefined): st
   return `${baseUrl}${safeMap}.jpg`;
 }
 
-/** Whether a live server's map is a surf map; other servers' maps (KZ, Bhop) have no map page. */
+/** Charset and length a map name needs for a map page; `mapNameSchema` enforces the same. */
+export const MAP_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/;
+export const MAP_NAME_MAX_LENGTH = 128;
+
+/** Whether a live server's map is a surf map with a map page; other servers' maps (KZ, Bhop) have none.
+ * The name comes from the game server, so it must also pass the map-name rules before it becomes a link. */
 export function isSurfMap(map: string | null | undefined): map is `surf_${string}` {
-  return !!map && map.startsWith('surf_');
+  return !!map && map.startsWith('surf_') && map.length <= MAP_NAME_MAX_LENGTH && MAP_NAME_PATTERN.test(map);
 }
 /** Up to two initials for an avatar placeholder: the first letter or digit of the name's first two
  * words, uppercased; `?` when there is none. */

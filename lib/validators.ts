@@ -1,13 +1,19 @@
 import { z } from 'zod';
-import { RECORD_SORT_FIELDS, type RecordSortField, type SortDirection } from './utils';
+import {
+  MAP_NAME_MAX_LENGTH,
+  MAP_NAME_PATTERN,
+  RECORD_SORT_FIELDS,
+  type RecordSortField,
+  type SortDirection,
+} from './utils';
 
 export const steamIdSchema = z.string().trim().min(1).max(64).regex(
   /^(STEAM_[0-5]:[0-1]:[0-9]+|[0-9]+)$/,
   'Invalid SteamID format',
 );
 
-export const mapNameSchema = z.string().trim().min(1).max(128).regex(
-  /^[a-zA-Z0-9_-]+$/,
+export const mapNameSchema = z.string().trim().min(1).max(MAP_NAME_MAX_LENGTH).regex(
+  MAP_NAME_PATTERN,
   'Map name contains invalid characters',
 );
 
