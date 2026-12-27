@@ -59,6 +59,16 @@ describe('getAllMapMetadataFromCache', () => {
     ]);
     expect(cacheSet).toHaveBeenCalledWith('surfstats:map:metadata', expect.anything(), ttl);
   });
+
+  // ck_maptier.mapper is nullable, and the /maps mapper filter calls toLowerCase() on it.
+  it('turns a NULL mapper into an empty string', async () => {
+    query.mockResolvedValue([[{ mapname: 'surf_a', tier: 1, mapper: null }, { mapname: 'surf_b', tier: 2, mapper: 'Ace' }]]);
+
+    const all = await getAllMapMetadataFromCache({ force: true });
+
+    expect(all.get('surf_a')?.mapper).toBe('');
+    expect(all.get('surf_b')?.mapper).toBe('Ace');
+  });
 });
 
 describe('findMapNameIgnoringCase', () => {

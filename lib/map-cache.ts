@@ -93,7 +93,7 @@ async function fetchAllMapMetadata(): Promise<Map<string, MapMetadata>> {
       metadataMap.set(row.mapname, {
         mapname: row.mapname,
         tier: row.tier,
-        mapper: row.mapper,
+        mapper: row.mapper ?? '', // the column is nullable; callers treat mapper as a string
         mappersteam: row.mappersteam,
         bonuses: row.bonuses || 0,
         stages: row.stages || 0,
