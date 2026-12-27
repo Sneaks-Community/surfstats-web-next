@@ -14,9 +14,10 @@ export const SEARCH_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate
  */
 export const RECORDS_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
 
-/** Decodes and validates `mapname`; returns it, or a 400 `NextResponse` to return as-is. */
+/** Validates `mapname`, which Next has already decoded (a second decode throws on `%`); returns it,
+ * or a 400 `NextResponse` to return as-is. */
 export function resolveMapnameParam(raw: string): string | NextResponse {
-  const valid = validateMapName(decodeURIComponent(raw));
+  const valid = validateMapName(raw);
   if (!valid) {
     return NextResponse.json({ error: 'Invalid map name' }, { status: 400 });
   }
@@ -24,11 +25,11 @@ export function resolveMapnameParam(raw: string): string | NextResponse {
 }
 
 /**
- * Decodes and validates `steamid`; returns it, or a 400 `NextResponse` to return as-is. Unlike
- * the player page (raw fallback), this keeps a malformed id out of cache keys and DB queries.
+ * Validates `steamid`, already decoded by Next; returns it, or a 400 `NextResponse` to return
+ * as-is. This keeps a malformed id out of cache keys and DB queries.
  */
 export function resolveSteamIdParam(raw: string): string | NextResponse {
-  const valid = validateSteamId(decodeURIComponent(raw));
+  const valid = validateSteamId(raw);
   if (!valid) {
     return NextResponse.json({ error: 'Invalid SteamID' }, { status: 400 });
   }

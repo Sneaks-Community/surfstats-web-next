@@ -31,8 +31,8 @@ function padTierDistribution(rows: TierDistributionRow[], maxTier: number): Tier
 
 export async function generateMetadata({ params }: { params: Promise<{ steamid: string }> }) {
   const { steamid } = await params;
-  const decodedSteamId = decodeURIComponent(steamid);
-  const validSteamId = validateSteamId(decodedSteamId);
+  // Next has already decoded route params; a second decode throws on `%`.
+  const validSteamId = validateSteamId(steamid);
   
   if (!validSteamId) {
     return {
@@ -80,10 +80,8 @@ export default async function PlayerProfilePage({
   params: Promise<{ steamid: string }>;
 }) {
   const { steamid } = await params;
-  const decodedSteamId: string = decodeURIComponent(steamid);
-  
   // No fallback to the raw param: the guard would then only reject ''.
-  const validSteamId = validateSteamId(decodedSteamId);
+  const validSteamId = validateSteamId(steamid);
   if (!validSteamId) {
     notFound();
   }

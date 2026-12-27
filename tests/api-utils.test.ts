@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 const logger = { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() };
 vi.mock('../lib/logger', () => ({ default: logger }));
 
-const { parsePageParams, apiError } = await import('../lib/api-utils');
+const { parsePageParams, apiError, resolveMapnameParam, resolveSteamIdParam } = await import('../lib/api-utils');
 const { DbBusyError, CacheUnavailableError } = await import('../lib/errors');
 
 const params = (qs: string) => new URLSearchParams(qs);
@@ -26,6 +26,19 @@ describe('parsePageParams', () => {
   it('clamps page to MAX_PAGE', () => {
     expect(parsePageParams(params('page=99999999')).page).toBe(10000);
     expect(parsePageParams(params('page=0')).page).toBe(1);
+  });
+});
+
+// Next hands route params over decoded: `/api/maps/%25/records` arrives as `%`, and `%3A` as `:`.
+describe('route param helpers', () => {
+  it('reject a lone % with a 400 instead of throwing', () => {
+    expect((resolveMapnameParam('%') as Response).status).toBe(400);
+    expect((resolveSteamIdParam('%') as Response).status).toBe(400);
+  });
+
+  it('accept decoded values unchanged', () => {
+    expect(resolveMapnameParam('surf_beginner')).toBe('surf_beginner');
+    expect(resolveSteamIdParam('STEAM_1:0:12345')).toBe('STEAM_1:0:12345');
   });
 });
 

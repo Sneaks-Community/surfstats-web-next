@@ -18,9 +18,9 @@ import { getMapChartDataFromCache, getPercentileTimesFromCache } from '@/lib/map
 
 export async function generateMetadata({ params }: { params: Promise<{ mapname: string }> }) {
   const { mapname } = await params;
-  const decodedMapname = decodeURIComponent(mapname);
-  const validMapname = validateMapName(decodedMapname);
-  
+  // Next has already decoded route params; a second decode throws on `%`.
+  const validMapname = validateMapName(mapname);
+
   if (!validMapname) {
     return { title: 'Map Not Found' };
   }
@@ -117,9 +117,7 @@ export default async function MapProfilePage({
   params: Promise<{ mapname: string }>;
 }) {
   const { mapname } = await params;
-  const decodedMapname = decodeURIComponent(mapname);
-  
-  const validMapname = validateMapName(decodedMapname);
+  const validMapname = validateMapName(mapname);
   if (!validMapname) {
     notFound();
   }
