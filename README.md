@@ -60,10 +60,10 @@ GRANT SELECT ON player_analytics_surf.* TO 'surfstats_web'@'APP_HOST'; -- only w
 
 | Env var | Required | Default | Description |
 | --- | --- | --- | --- |
-| `VALKEY_URL` | No | `redis://localhost:6379` | Connection URL; `redis://valkey:6379` with the example compose file. |
+| `VALKEY_URL` | No | `redis://localhost:6379` | Connection URL; `redis://valkey:6379` with the example compose file. Put the password in `VALKEY_PASSWORD`, not in the URL. |
 | `VALKEY_USERNAME` | No | | Username, if the server requires auth. |
 | `VALKEY_PASSWORD` | No | | Password, if the server requires auth. Required with the example compose file, which sets `requirepass`. |
-| `VALKEY_TLS` | No | `false` | `true` to connect over TLS. |
+| `VALKEY_TLS` | No | `false` | `true` to connect over TLS; needs `rediss://` `VALKEY_URL`. |
 | `VALKEY_TLS_REJECT_UNAUTHORIZED` | No | `true` | `false` to accept self-signed certificates. |
 | `VALKEY_CONNECT_TIMEOUT` | No | `5000` | Connection timeout in ms. |
 

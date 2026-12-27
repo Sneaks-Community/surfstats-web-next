@@ -39,6 +39,12 @@ const socketOptions: {
   : { connectTimeout: valkeyConnectTimeout, reconnectStrategy };
 
 function createValkey() {
+  // node-redis rejects this mismatch with an error that quotes the whole URL, password included.
+  // Checked here, not in validateEnv: startup imports this module before validating.
+  if (valkeyTls && new URL(valkeyUrl).protocol !== 'rediss:') {
+    throw new Error('[Valkey] VALKEY_TLS=true needs a rediss:// VALKEY_URL');
+  }
+
   const client = createClient({
     url: valkeyUrl,
     username: valkeyUsername,
