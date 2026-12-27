@@ -34,6 +34,20 @@ describe('cachedFetch', () => {
     expect(cacheSet).toHaveBeenCalledWith('k', { n: 1 }, 60);
   });
 
+  // A short-lived "not found" next to a long-lived hit: the value picks its TTL.
+  it('takes the TTL from the value when given a function', async () => {
+    const ttl = ({ n }: { n: number }) => (n ? 86_400 : 300);
+
+    await cachedFetch('k', ttl, () => Promise.resolve({ n: 0 }));
+    expect(cacheSet).toHaveBeenCalledWith('k', { n: 0 }, 300);
+
+    // 200s left of 300 is not near expiry; measured against 86400 it would refetch.
+    const fetchFn = vi.fn(() => Promise.resolve({ n: 0 }));
+    cacheGetWithTtl.mockResolvedValue({ value: { n: 0 }, ttlMs: 200_000 });
+    await expect(cachedFetch('k', ttl, fetchFn)).resolves.toEqual({ n: 0 });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('returns a hit without running the loader', async () => {
     cacheGetWithTtl.mockResolvedValue({ value: { n: 2 }, ttlMs: 60_000 });
     const loader = vi.fn();

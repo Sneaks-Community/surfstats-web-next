@@ -55,7 +55,7 @@ function shouldRefreshEarly(remainingTtlMs: number, ttlSeconds: number): boolean
 // Locked per key so a foreground miss joins instead of querying again.
 function triggerBackgroundRefresh<T>(
   key: string,
-  ttl: number,
+  ttlFor: (value: T) => number,
   fetchFn: () => Promise<T>,
   expensive: boolean
 ): void {
@@ -65,7 +65,7 @@ function triggerBackgroundRefresh<T>(
       const value = normalizeToCachedShape(fetched);
 
       if (value !== null && value !== undefined) {
-        await cacheSet(key, value, ttl);
+        await cacheSet(key, value, ttlFor(value));
       }
       return value;
     })
@@ -75,15 +75,17 @@ function triggerBackgroundRefresh<T>(
 }
 
 /**
- * The get → (lock → recheck →) fetch → set path every Valkey cache shares; `ttl` is in seconds.
- * `null`/`undefined` is never written, since a stored `null` reads back as a miss.
+ * The get → (lock → recheck →) fetch → set path every Valkey cache shares; `ttl` is in seconds, or
+ * a function of the value (e.g. a short "not found"). `null`/`undefined` is never written.
  */
 export async function cachedFetch<T>(
   key: string,
-  ttl: number,
+  ttl: number | ((value: T) => number),
   fetchFn: () => Promise<T>,
   options: CachedFetchOptions<T> = {}
 ): Promise<T> {
+  const ttlFor = (value: T): number => (typeof ttl === 'function' ? ttl(value) : ttl);
+
   // Fail closed rather than hammer the DB, outside the try so `onError` can't swallow it.
   // Awaited, not `isCacheReady()`: the proxy's gate is another module scope, so a lazily
   // loaded route races the handshake.
@@ -103,11 +105,11 @@ export async function cachedFetch<T>(
       throw new CacheUnavailableError();
     }
     if (cached !== null) {
-      if (!shouldRefreshEarly(ttlMs, ttl)) {
+      if (!shouldRefreshEarly(ttlMs, ttlFor(cached))) {
         return cached;
       }
       if (!paced) {
-        triggerBackgroundRefresh(key, ttl, fetchFn, options.expensive ?? false);
+        triggerBackgroundRefresh(key, ttlFor, fetchFn, options.expensive ?? false);
         return cached;
       }
       renewing = true;
@@ -129,7 +131,7 @@ export async function cachedFetch<T>(
     // T may be nullable (profiles resolve to null); the generic doesn't carry that.
 
     if (value !== null && value !== undefined) {
-      await cacheSet(key, value, ttl);
+      await cacheSet(key, value, ttlFor(value));
     }
 
     return value;

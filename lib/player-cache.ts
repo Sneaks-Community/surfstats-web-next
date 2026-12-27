@@ -238,7 +238,7 @@ export async function searchPlayersFromCache(query: SearchQuery): Promise<Player
   );
 }
 
-/** An unknown SteamID's empty name is cached. */
+/** An unknown SteamID gets an empty name, cached for {@link PLAYER_NAME_MISS_TTL}. */
 async function getPlayerNameInternal(steamid: string): Promise<PlayerNameResult> {
   logger.debug(`[PlayerCache] Fetching player name for: ${steamid}`);
 
@@ -257,12 +257,15 @@ async function getPlayerNameInternal(steamid: string): Promise<PlayerNameResult>
 
 const PLAYER_NAME_KEY = 'surfstats:player:name';
 const PLAYER_NAME_TTL = 86400; // 24 hours
+// Short, so a profile opened before the player first joined gets its title within minutes.
+const PLAYER_NAME_MISS_TTL = 300;
 
-/** Shared by generateMetadata and getPlayerData so a profile render queries the name once. */
+/** The name for the profile page's metadata; an empty name means no such player. */
 export async function getPlayerNameFromCache(steamid: string): Promise<{ name: string }> {
   const cacheKey = `${PLAYER_NAME_KEY}:${steamid}`;
+  const ttl = ({ name }: { name: string }) => (name ? PLAYER_NAME_TTL : PLAYER_NAME_MISS_TTL);
 
-  return cachedFetch(cacheKey, PLAYER_NAME_TTL, () => getPlayerNameInternal(steamid), {
+  return cachedFetch(cacheKey, ttl, () => getPlayerNameInternal(steamid), {
     onError: (error) => {
       logger.error(`[PlayerCache] Failed to fetch player name for ${steamid}: ${getErrorMessage(error)} (code: ${getErrorCode(error)})`);
       throw error;

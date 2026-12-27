@@ -10,7 +10,7 @@ process.env.PLAYERS_LIST_WARM_PAGES = '2';
 process.env.PLAYERS_LIST_WARM_INTERVAL_MS = '600000';
 
 vi.mock('../lib/cached-fetch', () => ({
-  cachedFetch: (key: string, ttl: number, load: () => unknown) => cachedFetch(key, ttl, load),
+  cachedFetch: (key: string, ttl: unknown, load: () => unknown) => cachedFetch(key, ttl, load),
 }));
 vi.mock('../lib/valkey-cache', () => ({
   cacheSetMany: (entries: unknown, ttl: number) => cacheSetMany(entries, ttl),
@@ -21,7 +21,7 @@ vi.mock('../lib/logger', () => ({
   default: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const { getPlayersFromCache, warmPlayersListCache } = await import('../lib/player-cache');
+const { getPlayersFromCache, warmPlayersListCache, getPlayerNameFromCache } = await import('../lib/player-cache');
 const { ITEMS_PER_PAGE } = await import('../lib/utils');
 
 beforeEach(() => {
@@ -96,5 +96,16 @@ describe('players-list queries', () => {
 
     await load(1, 'x');
     expect(query.mock.calls[1][0]).not.toContain(SCAN);
+  });
+});
+
+// A profile opened before the player first joined would otherwise be titled "Player Not Found" for a day.
+describe('getPlayerNameFromCache', () => {
+  it('keeps a miss for 5 minutes and a found name for 24 hours', async () => {
+    await getPlayerNameFromCache('STEAM_1:0:1');
+
+    const ttl = cachedFetch.mock.calls[0][1] as (value: { name: string }) => number;
+    expect(ttl({ name: '' })).toBe(300);
+    expect(ttl({ name: 'Ace' })).toBe(86_400);
   });
 });
