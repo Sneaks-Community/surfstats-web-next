@@ -64,8 +64,9 @@ export function getPrimaryCountryName(code: string): string | undefined {
   return countries.getName(code.toUpperCase(), 'en') || undefined;
 }
 
+/** Two-letter codes only: `NAME_OVERRIDES` map to alpha-2, so a three-letter or numeric page would miss them. */
 export function isValidCountryCode(code: string): boolean {
-  return countries.isValid(code);
+  return /^[a-z]{2}$/i.test(code) && countries.isValid(code);
 }
 
 /** Zero-padded ISO numeric code ("AL" -> "008"), matching the world-map TopoJSON feature ids. */

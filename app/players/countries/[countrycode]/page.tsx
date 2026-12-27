@@ -20,7 +20,7 @@ interface CountryPageProps {
 
 export async function generateMetadata({ params }: CountryPageProps): Promise<Metadata> {
   const { countrycode } = await params;
-  const countryName = getPrimaryCountryName(countrycode);
+  const countryName = isValidCountryCode(countrycode) ? getPrimaryCountryName(countrycode) : undefined;
 
   if (!countryName) {
     return {

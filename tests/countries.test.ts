@@ -55,6 +55,14 @@ describe('code lookups', () => {
     expect(isValidCountryCode('ZZ')).toBe(false);
   });
 
+  // Overrides map to alpha-2 only, so a /LTU or /440 page would miss "The Republic of Lithuania".
+  it('accepts two-letter codes only', () => {
+    expect(isValidCountryCode('lt')).toBe(true);
+    for (const code of ['LTU', 'GBR', '440', '826', 'L', '']) {
+      expect(isValidCountryCode(code)).toBe(false);
+    }
+  });
+
   // Drives the OR'd WHERE clause on the country pages; a missing variation silently loses players.
   it('returns every spelling a country page must match', () => {
     const names = getCountryNamesFromCode('GB');
