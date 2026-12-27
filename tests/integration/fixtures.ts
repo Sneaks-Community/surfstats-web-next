@@ -84,12 +84,13 @@ const at = (minutes: number): string => {
 };
 
 // 35 runs on MAP. Players 5-7 share 62.5 s with dates in reverse index order (the earliest run wins);
-// players 10-11 share both time and date, so steamid decides. Every fourth run has no speed (-1).
+// players 9-11 share both time and date across 10th place, so steamid decides (10, then 9, then 11).
+// Every fourth run has no speed (-1).
 export const MAP_RUNS: Run[] = Array.from({ length: 35 }, (_, i) => {
   let time = 60 + i * 0.5;
   let date = at(i * 10);
   if (i >= 5 && i <= 7) { time = 62.5; date = at(1000 - i * 10); }
-  if (i === 10 || i === 11) { time = 65; date = at(500); }
+  if (i >= 9 && i <= 11) { time = 65; date = at(500); }
   return { steamid: steamid(i), name: PLAYERS[i].name, time, startspeed: i % 4 === 3 ? -1 : 300 + i, date };
 });
 

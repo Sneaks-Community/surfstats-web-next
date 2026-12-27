@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getSteamProfilesFromCache } from '@/lib/steam';
 import { decodePageParam, validateSteamId } from '@/lib/validators';
-import { getTotalsFromCache } from '@/lib/map-cache';
+import { getAllMapMetadataFromCache, getTotalsFromCache } from '@/lib/map-cache';
 import { getPlayerTimeOnServerFromCache, getActivityHeatmapFromCache, getPlayerMapEngagementFromCache } from '@/lib/player-analytics';
 import { getTierDistributionFromCache } from '@/lib/map-cache';
 import { getPlayerNameFromCache } from '@/lib/player-cache';
@@ -91,7 +91,7 @@ export default async function PlayerProfilePage({
     notFound();
   }
 
-  const [totals, steamAvatars, playtimeData, linearVsStagedRaw, activityHeatmap, tierDistribution, wrPerformanceData, mapEngagement] = await Promise.all([
+  const [totals, steamAvatars, playtimeData, linearVsStagedRaw, activityHeatmap, tierDistribution, wrPerformanceData, mapEngagement, allMaps] = await Promise.all([
     getTotalsFromCache(),
     getSteamProfilesFromCache([validSteamId]),
     getPlayerTimeOnServerFromCache(validSteamId),
@@ -100,7 +100,12 @@ export default async function PlayerProfilePage({
     getTierDistributionFromCache(),
     getPlayerWrPerformanceFromCache(validSteamId),
     getPlayerMapEngagementFromCache(validSteamId),
+    getAllMapMetadataFromCache(),
   ]);
+
+  // The cached WR holders, so the count agrees with every map page's World Record.
+  let worldRecords = 0;
+  for (const map of allMaps.values()) if (map.wr_holder_steamid === overview.player.steamid) worldRecords++;
 
   // Ceiling from the server's map pool, falling back to the player's tiers. Above MAX_TIER (default
   // 10, ckSurf's max) is junk, e.g. a tier-69 stub map that would add dozens of empty radar axes.
@@ -123,6 +128,7 @@ export default async function PlayerProfilePage({
         activityHeatmap={activityHeatmap}
         mapEngagement={mapEngagement}
         steamid={validSteamId}
+        worldRecords={worldRecords}
       />
     </div>
   );

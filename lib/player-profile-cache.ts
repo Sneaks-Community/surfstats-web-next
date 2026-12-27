@@ -9,7 +9,7 @@ import { recordProfileView } from './recent-profiles';
 import logger from './logger';
 import { getErrorMessage } from './errors';
 
-const PLAYER_OVERVIEW_KEY = 'surfstats:player:overview';
+const PLAYER_OVERVIEW_KEY = 'surfstats:player:overview:v2';
 const PLAYER_WR_PERF_KEY = 'surfstats:player:wrperf';
 const PLAYER_MAP_TIMES_KEY = 'surfstats:player:maptimes';
 const PLAYER_BONUS_TIMES_KEY = 'surfstats:player:bonustimes';
@@ -71,11 +71,13 @@ export interface PlayerWrPerformancePoint {
   date: string;
 }
 
-/** Cheap Overview-tab data: no full row lists or rank subqueries, which live in the
+/** Cheap Overview-tab data: no full row lists or full rank counts, which live in the
  * `get*TimesFromCache` fetchers behind the Times tab. */
 export interface PlayerOverview {
   player: PlayerBasicInfo;
   counts: PlayerCompletionCounts;
+  /** Tiered maps where the player ranks 10th or better, by the Times tab's rank rule. */
+  top10: number;
 }
 
 export interface IncompleteMap {
@@ -143,7 +145,29 @@ function playerCachedFetch<T>({
   });
 }
 
-/** Info, rank and completion counts for the Overview tab in one round trip.
+// Rank 10 or better by the Times tab's rule (time, earlier run, steamid). The 10th-fastest time settles all
+// but an exact tie with it, so each map reads ~10 index rows: ~10ms for 900 maps, against ~200ms for full ranks.
+const TOP10_SQL = `
+  SELECT COALESCE(SUM(CASE
+    WHEN t.tenth IS NULL OR t.runtimepro < t.tenth THEN 1
+    WHEN t.runtimepro > t.tenth THEN 0
+    ELSE (SELECT COUNT(*) FROM ck_playertimes p2
+          WHERE p2.mapname = t.mapname
+            AND (p2.runtimepro < t.runtimepro
+              OR (p2.runtimepro = t.runtimepro
+                AND (p2.date < t.date OR (p2.date = t.date AND p2.steamid < t.steamid))))) < 10
+  END), 0) AS top10
+  FROM (
+    SELECT pt.mapname, pt.runtimepro, pt.date, pt.steamid,
+      (SELECT p2.runtimepro FROM ck_playertimes p2
+       WHERE p2.mapname = pt.mapname ORDER BY p2.runtimepro LIMIT 9, 1) AS tenth
+    FROM ck_playertimes pt
+    JOIN ck_maptier mt ON mt.mapname = pt.mapname AND mt.tier BETWEEN 1 AND 10
+    WHERE pt.steamid = ?
+  ) t
+`;
+
+/** Info, rank, completion counts and top-10 count for the Overview tab.
  * Null (not cached) for an invalid SteamID or an unknown player; a failed lookup throws. */
 export async function getPlayerOverviewFromCache(steamid: string, { force }: RefreshOptions = {}): Promise<PlayerOverview | null> {
   const overview = await playerCachedFetch<PlayerOverview | null>({
@@ -190,7 +214,10 @@ export async function getPlayerOverviewFromCache(steamid: string, { force }: Ref
         stages: Number(row.stages) || 0,
       };
 
-      return { player, counts };
+      const [top10Rows] = await pool.query<RowDataPacket[]>(TOP10_SQL, [validSteamId]);
+
+      // SUM arrives as a DECIMAL string.
+      return { player, counts, top10: Number(top10Rows[0]?.top10) || 0 };
     },
   });
 

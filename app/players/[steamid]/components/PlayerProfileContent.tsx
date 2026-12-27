@@ -1,6 +1,6 @@
 import Link from '@/components/Link';
 import { getSteamProfileUrl, type SteamAvatarSet } from '@/lib/steam';
-import { Trophy, Activity, Clock } from 'lucide-react';
+import { Activity, Clock } from 'lucide-react';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 import { validatePlayerName } from '@/lib/validators';
@@ -38,6 +38,7 @@ interface PlayerProfileContentProps {
       bonuses: number;
       stages: number;
     };
+    top10: number;
   };
   totals: {
     totalMaps: number;
@@ -66,6 +67,8 @@ interface PlayerProfileContentProps {
   }> | null;
   mapEngagement: MapEngagementPoint[] | null;
   steamid: string;
+  /** Maps whose current WR the player holds. */
+  worldRecords: number;
 }
 
 export default function PlayerProfileContent({
@@ -78,16 +81,24 @@ export default function PlayerProfileContent({
   activityHeatmap,
   mapEngagement,
   steamid,
+  worldRecords,
 }: PlayerProfileContentProps) {
   const player = overview.player;
   const counts = overview.counts;
+  const hasPlaytime = playtimeData !== null && playtimeData.totalSeconds > 0;
+  // Standing in the record book, set as type beside the name; the tiles below are volume.
+  const standing = [
+    { label: 'Global Rank', value: player.rank === null ? 'Unranked' : `#${player.rank}` },
+    { label: 'World Records', value: worldRecords.toLocaleString() },
+    { label: 'Top 10 Times', value: overview.top10.toLocaleString() },
+  ];
 
   // Above the Overview | Times tabs, so the player stays on screen on both.
   const profileHeader = (
     <div className="bg-surface border border-border rounded-xl overflow-hidden">
       <div className="h-20 bg-gradient-to-r from-primary-200 dark:from-primary-900 to-background-secondary"></div>
         <div className="px-4 sm:px-6 pb-4 relative">
-          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-end -mt-8 sm:-mt-10 mb-4">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap gap-3 items-start sm:items-end -mt-8 sm:-mt-10 mb-4">
             {(() => {
               const profileUrl = getSteamProfileUrl(steamid);
               const avatar = steamAvatars?.get(steamid);
@@ -106,8 +117,8 @@ export default function PlayerProfileContent({
                 </div>
               );
             })()}
-            <div className="flex-1 pb-2">
-              <h1 className="text-3xl font-bold text-text">{validatePlayerName(player.name)}</h1>
+            <div className="flex-1 min-w-0 pb-2">
+              <h1 className="text-3xl font-bold text-text wrap-anywhere">{validatePlayerName(player.name)}</h1>
               <div className="flex flex-wrap items-center gap-4 mt-2 text-sm text-text-muted">
                 {(() => {
                   const profileUrl = getSteamProfileUrl(steamid);
@@ -147,17 +158,28 @@ export default function PlayerProfileContent({
                 <span>Last Seen: {player.lastseen ? formatDate(player.lastseen, getDisplayTz()) : 'Unknown'}</span>
               </div>
             </div>
+            {/* Its own line until lg, where it fits beside the name. */}
+            <dl className="flex shrink-0 divide-x divide-border pb-2 sm:basis-full lg:basis-auto">
+              {standing.map(({ label, value }) => (
+                <div key={label} className="flex flex-col-reverse px-4 first:pl-0 last:pr-0 sm:px-5">
+                  <dt className="mt-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">{label}</dt>
+                  <dd className="text-2xl sm:text-3xl font-bold leading-none text-text tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
           
-          <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-[1fr_1fr_1fr_1fr_2fr] gap-2">
-            <StatTile icon={Trophy} value={player.rank === null ? 'Unranked' : `#${player.rank}`} label="Global Rank" accent="primary" />
+          <div className={`grid grid-cols-2 gap-2 ${hasPlaytime ? 'lg:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_2fr]' : 'xl:grid-cols-[1fr_1fr_2fr]'}`}>
             <StatTile icon={Activity} value={counts.maps} label="Maps Completed" accent="secondary" />
             <StatTile icon={Clock} value={player.points} label="Points" accent="primary" />
-            {playtimeData && playtimeData.totalSeconds > 0 ? (
-              <PlayerTimeDisplay totalSeconds={playtimeData.totalSeconds} />
-            ) : null}
-            {/* Progress bars: below the tiles, beside them from xl where four tiles fit at a third of the width. */}
-            <div className="bg-surface border border-border rounded-xl p-3 col-span-2 lg:col-span-4 xl:col-span-1 xl:col-start-5 xl:row-start-1 flex flex-col justify-center space-y-3">
+            {hasPlaytime && (
+              // Spans the row while tiles sit two-up, so the third tile isn't left alone.
+              <div className="col-span-2 lg:col-span-1 grid">
+                <PlayerTimeDisplay totalSeconds={playtimeData.totalSeconds} />
+              </div>
+            )}
+            {/* Progress bars: below the tiles, beside them from xl. */}
+            <div className={`bg-surface border border-border rounded-xl p-3 col-span-2 xl:col-span-1 xl:row-start-1 flex flex-col justify-center space-y-3 ${hasPlaytime ? 'lg:col-span-3 xl:col-start-4' : 'xl:col-start-3'}`}>
               <ProgressBar label="Map" current={counts.maps} total={totals.totalMaps} color="blue" />
               <ProgressBar label="Bonus" current={counts.bonuses} total={totals.totalBonuses} color="purple" />
               <ProgressBar label="Stage" current={counts.stages} total={totals.totalStages} color="orange" />

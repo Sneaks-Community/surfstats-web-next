@@ -49,6 +49,12 @@ type TabType = 'maps' | 'bonuses' | 'stages';
 type StatusFilter = 'finished' | 'incomplete';
 type SortField = 'map' | 'rank' | 'time' | 'wrDiff' | 'date' | 'tier' | 'wrTime' | 'mapType';
 
+// Finished records open newest first, so last night's runs lead; incomplete ones have no date.
+const DEFAULT_SORT: Record<StatusFilter, { field: SortField; direction: SortDirection }> = {
+  finished: { field: 'date', direction: 'desc' },
+  incomplete: { field: 'map', direction: 'asc' },
+};
+
 export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabsProps) {
   const displayTz = useDisplayTz();
 
@@ -77,8 +83,13 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('finished');
   const [pages, setPages] = useState({ maps: 1, bonuses: 1, stages: 1 });
   const [searchQueries, setSearchQueries] = useState({ maps: '', bonuses: '', stages: '' });
-  const [sortField, setSortField] = useState<SortField>('map');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [sortField, setSortField] = useState<SortField>(DEFAULT_SORT.finished.field);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(DEFAULT_SORT.finished.direction);
+
+  const resetSort = (status: StatusFilter) => {
+    setSortField(DEFAULT_SORT[status].field);
+    setSortDirection(DEFAULT_SORT[status].direction);
+  };
 
   // Fetch on tab activation. PageTabs mounts this only once Times opens, so crawlers that render
   // just Overview never run these queries. A loaded section stays in state; no refetch.
@@ -128,14 +139,14 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
-    setSortField('map');
-    setSortDirection('asc');
+    resetSort(statusFilter);
     // The error slot is shared across tabs; don't carry one tab's failure over.
     setError(null);
   };
 
   const handleStatusChange = (status: StatusFilter) => {
     setStatusFilter(status);
+    resetSort(status);
     setPages((prev) => ({ ...prev, [activeTab]: 1 }));
   };
 

@@ -76,6 +76,23 @@ describe('getPlayerOverviewFromCache', () => {
 
     expect(recordProfileView).not.toHaveBeenCalled();
   });
+
+  // SUM comes back as a DECIMAL string.
+  it('reads the top-10 count as a number', async () => {
+    query.mockResolvedValueOnce([[{ steamid: STEAM_ID, name: 'a', country: 'US', points: 1, lastseen: '', rank: 1, maps: 1, bonuses: 0, stages: 0 }]]);
+    query.mockResolvedValueOnce([[{ top10: '77' }]]);
+
+    const overview = await getPlayerOverviewFromCache(STEAM_ID);
+
+    expect(overview?.top10).toBe(77);
+  });
+
+  it('skips the top-10 query for an unknown player', async () => {
+    query.mockResolvedValueOnce([[]]);
+
+    expect(await getPlayerOverviewFromCache(STEAM_ID)).toBeNull();
+    expect(query).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('getPlayerMapTimesFromCache', () => {

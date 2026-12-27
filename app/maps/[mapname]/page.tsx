@@ -2,12 +2,12 @@ import { Suspense } from 'react';
 import { getSteamProfileUrl } from '@/lib/steam';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Skeleton } from '@/components/Skeleton';
-import { Map as MapIcon, Users, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronRight, ChevronDown, User, type LucideIcon } from 'lucide-react';
+import { Map as MapIcon, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronRight, ChevronDown, User, type LucideIcon } from 'lucide-react';
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
 import StatTile from '@/components/StatTile';
 import { decodePageParam, validateMapName, validatePlayerName } from '@/lib/validators';
-import { mapImageUrl, getMapImagesUrl, isStagedMap, formatTime, relatedMaps, SITE_NAME } from '@/lib/utils';
+import { mapImageUrl, getMapImagesUrl, isStagedMap, formatTime, formatDate, getDisplayTz, relatedMaps, SITE_NAME } from '@/lib/utils';
 import logger from '@/lib/logger';
 import MapRecordsTabs from './components/MapRecordsTabs';
 import PageTabs from '@/components/PageTabs';
@@ -18,6 +18,40 @@ import { getMapChartDataFromCache, getPercentileTimesFromCache } from '@/lib/map
 
 // Opaque base under a tinted chip, so the blurred map art behind the header cannot drop its contrast.
 const OnSurface = ({ children }: { children: React.ReactNode }) => <span className="rounded-full bg-surface">{children}</span>;
+
+/** The map's WR as a record-book entry: the loudest figure on the page, then who set it and when. */
+function WorldRecord({ map }: { map: MapMetadata }) {
+  if (map.wr_time == null) return null;
+  const holder = map.wr_holder ? validatePlayerName(map.wr_holder) : null;
+  const setOn = map.wr_date ? new Date(map.wr_date) : null;
+  const hasDate = setOn !== null && !Number.isNaN(setOn.getTime());
+
+  return (
+    <div className="shrink-0 lg:text-right">
+      <div className="flex items-center gap-2 lg:justify-end">
+        <Trophy className="h-6 w-6 sm:h-7 sm:w-7 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+        <span className="font-mono text-3xl sm:text-4xl font-bold leading-none text-text tabular-nums">{formatTime(map.wr_time)}</span>
+      </div>
+      <div className="mt-2 text-xs font-semibold uppercase tracking-wider text-text-muted">World Record</div>
+      {(holder || hasDate) && (
+        <div className="mt-0.5 text-sm text-text-muted">
+          {holder && (
+            <>
+              by{' '}
+              {map.wr_holder_steamid ? (
+                <Link href={`/players/${map.wr_holder_steamid}`} className="font-medium text-primary hover:text-primary-hover transition-colors">{holder}</Link>
+              ) : (
+                <span className="font-medium text-text">{holder}</span>
+              )}
+            </>
+          )}
+          {holder && hasDate && ' · '}
+          {hasDate && <time dateTime={setOn.toISOString()}>{formatDate(setOn, getDisplayTz())}</time>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ mapname: string }> }) {
   const { mapname } = await params;
@@ -183,83 +217,75 @@ export default async function MapProfilePage({
             />
           </div>
           
-          <div className="flex-1 w-full">
-            <div className="flex flex-wrap items-center gap-3 mb-3">
-              <OnSurface><TierBadge tier={map.tier} variant="full" className="rounded-full" /></OnSurface>
-              {isStagedMap(map) ? (
-                <OnSurface><span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
-                  <Layers className="h-3 w-3" /> {map.stages} Stages
-                </span></OnSurface>
-              ) : map.checkpoints > 0 ? (
-                <OnSurface><span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
-                  <MapIcon className="h-3 w-3" /> {map.checkpoints} Checkpoints
-                </span></OnSurface>
-              ) : (
-                <OnSurface><span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
-                  <MapIcon className="h-3 w-3" /> Linear
-                </span></OnSurface>
-              )}
-              {map.bonuses > 0 && (
-                <OnSurface><span className="px-3 py-1 bg-purple-500/20 text-purple-800 dark:text-purple-400 border border-purple-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
-                  <Target className="h-3 w-3" /> {map.bonuses} Bonus{map.bonuses !== 1 ? 'es' : ''}
-                </span></OnSurface>
-              )}
-            </div>
-            
-            <h1 className="text-4xl sm:text-5xl font-bold text-text mb-2 flex items-center gap-3">
-              {map.mapname}
-              {process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_PREFIX && process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_SUFFIX && (
-                <a
-                  href={`${process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_PREFIX}${map.mapname}${process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_SUFFIX}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:text-primary-hover transition-colors inline-flex items-center"
-                  title="Download map"
-                >
-                  <Download className="h-6 w-6" />
-                </a>
-              )}
-            </h1>
-            <p className="text-text-muted text-lg flex items-center gap-2">
-              <span className="text-text-placeholder">by</span>{' '}
-              {(() => {
-                const profileUrl = map.mappersteam ? getSteamProfileUrl(map.mappersteam) : null;
-                return profileUrl ? (
+          <div className="flex-1 w-full min-w-0 flex flex-col lg:flex-row lg:items-end gap-4 lg:gap-6">
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-3 mb-3">
+                <OnSurface><TierBadge tier={map.tier} variant="full" className="rounded-full" /></OnSurface>
+                {isStagedMap(map) ? (
+                  <OnSurface><span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                    <Layers className="h-3 w-3" /> {map.stages} Stages
+                  </span></OnSurface>
+                ) : map.checkpoints > 0 ? (
+                  <OnSurface><span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                    <MapIcon className="h-3 w-3" /> {map.checkpoints} Checkpoints
+                  </span></OnSurface>
+                ) : (
+                  <OnSurface><span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                    <MapIcon className="h-3 w-3" /> Linear
+                  </span></OnSurface>
+                )}
+                {map.bonuses > 0 && (
+                  <OnSurface><span className="px-3 py-1 bg-purple-500/20 text-purple-800 dark:text-purple-400 border border-purple-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                    <Target className="h-3 w-3" /> {map.bonuses} Bonus{map.bonuses !== 1 ? 'es' : ''}
+                  </span></OnSurface>
+                )}
+              </div>
+              
+              <h1 className="text-4xl sm:text-5xl font-bold text-text mb-2 flex items-center gap-3 min-w-0 wrap-anywhere">
+                {map.mapname}
+                {process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_PREFIX && process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_SUFFIX && (
                   <a
-                    href={profileUrl}
+                    href={`${process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_PREFIX}${map.mapname}${process.env.NEXT_PUBLIC_MAP_DOWNLOAD_URL_SUFFIX}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary hover:text-primary transition-colors underline"
+                    className="text-primary hover:text-primary-hover transition-colors inline-flex items-center"
+                    title="Download map"
                   >
-                    {validatePlayerName(map.mapper)}
+                    <Download className="h-6 w-6" />
                   </a>
-                ) : (
-                  <span>{validatePlayerName(map.mapper)}</span>
-                );
-              })()}
-            </p>
-          </div>
-          
-          <div className="bg-surface-hover/80 backdrop-blur-md border border-border rounded-xl p-4 text-center min-w-[120px]">
-            <Users className="h-6 w-6 text-primary mx-auto mb-1" />
-            <div className="text-2xl font-bold text-text">{total.toLocaleString()}</div>
-            <div className="text-xs text-text-muted uppercase tracking-wider font-semibold">Completions</div>
+                )}
+              </h1>
+              <p className="text-text-muted text-lg flex flex-wrap items-center gap-x-2">
+                <span className="text-text-placeholder">by</span>{' '}
+                {(() => {
+                  const profileUrl = map.mappersteam ? getSteamProfileUrl(map.mappersteam) : null;
+                  return profileUrl ? (
+                    <a
+                      href={profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:text-primary transition-colors underline"
+                    >
+                      {validatePlayerName(map.mapper)}
+                    </a>
+                  ) : (
+                    <span>{validatePlayerName(map.mapper)}</span>
+                  );
+                })()}
+                <span className="text-text-placeholder" aria-hidden="true">·</span>
+                <span><span className="font-semibold text-text tabular-nums">{total.toLocaleString()}</span> {total === 1 ? 'completion' : 'completions'}</span>
+              </p>
+            </div>
+            <WorldRecord map={map} />
           </div>
         </div>
       </div>
 
-      {map.wr_time != null && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
-          <StatTile
-            icon={Trophy}
-            value={formatTime(map.wr_time)}
-            label="World Record"
-            detail={map.wr_holder ? `by ${validatePlayerName(map.wr_holder)}` : undefined}
-            href={map.wr_holder_steamid ? `/players/${map.wr_holder_steamid}` : undefined}
-          />
+      {percentiles && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {timeTiles.map(({ label, time, icon }, i) =>
             time != null && (
-              <StatTile key={label} icon={icon} value={formatTime(time)} label={label} accent={i % 2 === 0 ? 'secondary' : 'primary'} />
+              <StatTile key={label} icon={icon} value={formatTime(time)} label={label} accent={i % 2 === 0 ? 'secondary' : 'primary'} mono />
             )
           )}
         </div>

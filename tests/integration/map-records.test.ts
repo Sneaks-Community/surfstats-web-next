@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { BONUS_RUNS, MAP, MAP_RUNS, OTHER_MAP_RUNS, STAGE_RUNS, type Run } from './fixtures';
+import { BONUS_RUNS, MAP, MAP_RUNS, OTHER_MAP_RUNS, STAGE_RUNS, steamid, type Run } from './fixtures';
 
 const records = await import('../../lib/map-records-cache');
 const { getAllMapMetadataFromCache } = await import('../../lib/map-cache');
 const { getBonusGroupsByMapFromCache, getStagesByMapFromCache } = await import('../../lib/registry-cache');
+const { getPlayerOverviewFromCache } = await import('../../lib/player-profile-cache');
 const { default: pool } = await import('../../lib/db');
 
 afterAll(() => pool.end());
@@ -100,7 +101,24 @@ describe('maps list metadata', () => {
     expect([...metadata.keys()].sort()).toEqual(['surf_fixture', 'surf_other']);
     expect(fixture).toMatchObject({ tier: 3, completions: MAP_RUNS.length, bonuses: 2, wr_time: rankOrder(MAP_RUNS)[0].time });
     expect(fixture?.wr_holder_steamid).toBe(rankOrder(MAP_RUNS)[0].steamid);
+    expect(fixture?.wr_date).toBe(new Date(rankOrder(MAP_RUNS)[0].date).toISOString());
     expect(metadata.get('surf_other')?.wr_holder_steamid).toBe(rankOrder(OTHER_MAP_RUNS)[0].steamid);
     expect(rankOrder(OTHER_MAP_RUNS)[0].steamid).toBe('STEAM_1:1:10001');
+  });
+});
+
+describe('player top 10s', () => {
+  // Players 9-11 tie on time and date across 10th place on MAP, so only player 10 makes it.
+  it('counts the maps where each player ranks 10th or better', async () => {
+    const expected = new Map<string, number>();
+    for (const runs of [MAP_RUNS, OTHER_MAP_RUNS]) {
+      for (const { steamid: id } of rankOrder(runs).slice(0, 10)) expected.set(id, (expected.get(id) ?? 0) + 1);
+    }
+    expect(expected.has(steamid(10)) && !expected.has(steamid(9))).toBe(true);
+
+    for (const id of new Set(MAP_RUNS.map((r) => r.steamid))) {
+      const overview = await getPlayerOverviewFromCache(id, { force: true });
+      expect(overview?.top10, id).toBe(expected.get(id) ?? 0);
+    }
   });
 });

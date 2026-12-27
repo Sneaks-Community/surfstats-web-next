@@ -20,6 +20,7 @@ export interface MapMetadata {
   wr_time: number | null;
   wr_holder: string | null;
   wr_holder_steamid: string | null;
+  wr_date: string | null;
 }
 
 /** Every map's metadata in one query, JOINing pre-aggregated subqueries instead of correlated ones. */
@@ -41,7 +42,8 @@ async function fetchAllMapMetadata(): Promise<Map<string, MapMetadata>> {
         COALESCE(c_cnt.checkpoint_count, 0) as checkpoints,
         wr.min_runtime as wr_time,
         wr_holder.name as wr_holder,
-        wr_holder.steamid as wr_holder_steamid
+        wr_holder.steamid as wr_holder_steamid,
+        wr_holder.date as wr_date
       FROM ck_maptier m
       LEFT JOIN (
         SELECT mapname, COUNT(*) as completions
@@ -102,6 +104,7 @@ async function fetchAllMapMetadata(): Promise<Map<string, MapMetadata>> {
         wr_time: row.wr_time,
         wr_holder: row.wr_holder,
         wr_holder_steamid: row.wr_holder_steamid,
+        wr_date: row.wr_date,
       });
     }
     
