@@ -207,7 +207,7 @@ export default function Pagination({
           navigationMode === 'server' && hasPrevPage ? buildUrl(currentPage - 1) : undefined
         )}
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {pageNumbers.map((page, idx) =>
             typeof page === 'number' ? renderPageNumber(page) : (
               <span key={`ellipsis-${idx}`} className="px-2 text-text-placeholder">...</span>

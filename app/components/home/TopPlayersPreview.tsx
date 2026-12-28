@@ -1,6 +1,7 @@
 import Link from '@/components/Link';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import CountryBadge from '@/components/CountryBadge';
+import RankMedal from '@/components/RankMedal';
 
 export interface TopPlayerEntry {
   steamid: string;
@@ -13,14 +14,6 @@ export interface TopPlayerEntry {
   avatar: string | null;
 }
 
-// Podium medal tones are a universal convention, hence not theme tokens; darker shades in light.
-function rankChipClass(rank: number): string {
-  if (rank === 1) return 'bg-amber-400/15 text-amber-800 dark:text-amber-400';
-  if (rank === 2) return 'bg-zinc-300/15 text-zinc-600 dark:text-zinc-300';
-  if (rank === 3) return 'bg-orange-400/15 text-orange-800 dark:text-orange-400';
-  return 'bg-surface-hover text-text-muted';
-}
-
 /** Top-ranked players preview, giving newcomers something to climb toward. */
 export default function TopPlayersPreview({ players }: { players: TopPlayerEntry[] }) {
   if (players.length === 0) return null;
@@ -31,16 +24,12 @@ export default function TopPlayersPreview({ players }: { players: TopPlayerEntry
         <li key={p.steamid}>
           <Link
             href={`/players/${p.steamid}`}
-            className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-hover/50 transition-colors"
+            className="group flex items-center gap-3 px-4 py-2.5 hover:bg-surface-hover/50 transition-colors"
           >
-            <span
-              className={`flex items-center justify-center h-7 w-7 rounded-md text-xs font-bold tabular-nums shrink-0 ${rankChipClass(p.rank)}`}
-            >
-              {p.rank}
-            </span>
+            <RankMedal rank={p.rank} />
             <PlayerAvatar src={p.avatar} name={p.name} className="h-9 w-9 rounded-full text-xs" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium text-text truncate">{p.name || 'Unknown'}</div>
+              <div className="text-sm font-medium text-primary group-hover:underline truncate">{p.name || 'Unknown'}</div>
               <div className="mt-0.5">
                 <CountryBadge countryCode={p.country} />
               </div>

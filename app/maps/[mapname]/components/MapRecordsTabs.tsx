@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Trophy, Target, Layers } from 'lucide-react';
+import { Map as MapIcon, Target, Layers } from 'lucide-react';
 import RecordSearchInput from '@/components/RecordSearchInput';
 import {
   sortRecords,
@@ -342,10 +342,12 @@ export default function MapRecordsTabs({
     : sortedStageRecords.slice((stagePage - 1) * ITEMS_PER_PAGE, stagePage * ITEMS_PER_PAGE);
 
   const tabButtonClass = (isActive: boolean) =>
-    `px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-2 ${
-      isActive
-        ? 'bg-primary text-on-primary'
-        : 'bg-surface-hover text-text-muted hover:bg-surface-hover/70 hover:text-text'
+    `px-3 py-1 rounded-md text-sm font-medium transition-colors flex items-center gap-2 ${
+      isActive ? 'bg-surface-hover text-text [&>svg]:text-primary' : 'text-text-muted hover:text-text'
+    }`;
+  const zoneButtonClass = (isActive: boolean, activeClasses: string) =>
+    `px-3 py-1.5 rounded-md border text-sm font-medium transition-colors ${
+      isActive ? activeClasses : 'border-transparent bg-surface-hover text-text-muted hover:bg-surface-hover/70 hover:text-text'
     }`;
 
   return (
@@ -353,9 +355,9 @@ export default function MapRecordsTabs({
       {/* Tabs */}
       <div className="px-3 sm:px-6 py-3 border-b border-border bg-surface/50">
         <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-          <div className="flex gap-1" {...tablistProps}>
+          <div className="flex gap-1 rounded-lg border border-border p-1" {...tablistProps}>
             <button {...tabProps('map')} onClick={() => handleTabChange('map')} className={tabButtonClass(activeTab === 'map')}>
-              <Trophy className="h-4 w-4" />
+              <MapIcon className="h-4 w-4" />
               Map
             </button>
             {numBonuses > 0 && (
@@ -407,11 +409,8 @@ export default function MapRecordsTabs({
                   setSelectedBonus(bonusNum);
                   setBonusPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  selectedBonus === bonusNum
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-surface-hover text-text-muted hover:bg-surface-hover/70 hover:text-text'
-                }`}
+                aria-pressed={selectedBonus === bonusNum}
+                className={zoneButtonClass(selectedBonus === bonusNum, 'border-purple-500/30 bg-purple-500/20 text-purple-800 dark:text-purple-400')}
               >
                 Bonus {bonusNum}
               </button>
@@ -429,11 +428,8 @@ export default function MapRecordsTabs({
                   setSelectedStage(stageNum);
                   setStagePage(1);
                 }}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  selectedStage === stageNum
-                    ? 'bg-orange-700 text-white'
-                    : 'bg-surface-hover text-text-muted hover:bg-surface-hover/70 hover:text-text'
-                }`}
+                aria-pressed={selectedStage === stageNum}
+                className={zoneButtonClass(selectedStage === stageNum, 'border-orange-500/30 bg-orange-500/20 text-orange-800 dark:text-orange-400')}
               >
                 Stage {stageNum}
               </button>

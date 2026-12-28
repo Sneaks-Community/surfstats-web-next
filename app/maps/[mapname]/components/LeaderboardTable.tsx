@@ -4,7 +4,9 @@ import Link from '@/components/Link';
 import Pagination from '@/components/Pagination';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import SortableTh from '@/components/SortableTh';
-import { formatTime, formatDate, formatTimeDiff, MIN_SEARCH_LENGTH, type RecordSortField, type SortDirection } from '@/lib/utils';
+import RankMedal from '@/components/RankMedal';
+import WrGap from '@/components/WrGap';
+import { formatTime, formatDate, MIN_SEARCH_LENGTH, type RecordSortField, type SortDirection } from '@/lib/utils';
 import { useDisplayTz } from '@/lib/ClientConfigContext';
 import { validatePlayerName } from '@/lib/validators';
 import type { LoadError } from '@/hooks/useRecordSearch';
@@ -23,37 +25,20 @@ export interface LeaderboardRow {
   date: string;
 }
 
-// Medal styling for the top 3, muted otherwise.
-const RankBadge = ({ rank }: { rank: number }) => (
-  <span
-    className={`inline-flex items-center justify-center h-8 w-8 rounded-full font-bold text-sm ${
-      rank === 1
-        ? 'bg-yellow-500/20 text-yellow-800 dark:text-yellow-500 border border-yellow-500/30'
-        : rank === 2
-        ? 'bg-zinc-300/20 text-zinc-600 dark:text-zinc-300 border border-zinc-300/30'
-        : rank === 3
-        ? 'bg-amber-700/20 text-amber-800 dark:text-amber-600 border border-amber-700/30'
-        : 'text-text-placeholder'
-    }`}
-  >
-    {rank}
-  </span>
-);
-
 const RecordRow = ({ row }: { row: LeaderboardRow }) => {
   const displayTz = useDisplayTz();
 
   return (
   <tr className="hover:bg-surface-hover/50 transition-colors">
     <td className="px-2 sm:px-4 py-2 whitespace-nowrap">
-      <RankBadge rank={row.rank} />
+      <RankMedal rank={row.rank} />
     </td>
     <td className="px-2 sm:px-4 py-2 whitespace-nowrap">
       <Link
         href={`/players/${row.steamid}`}
         title={validatePlayerName(row.name)}
         // Capped on phones so the time column stays in view.
-        className="block max-w-36 sm:max-w-none truncate text-primary hover:text-primary font-medium transition-colors text-base"
+        className="block max-w-36 sm:max-w-none truncate text-primary hover:underline font-medium text-base"
       >
         {validatePlayerName(row.name)}
       </Link>
@@ -61,10 +46,8 @@ const RecordRow = ({ row }: { row: LeaderboardRow }) => {
     <td className="px-2 sm:px-4 py-2 whitespace-nowrap text-right">
       <span className="font-mono text-lg font-medium text-text">{formatTime(row.time)}</span>
     </td>
-    <td className="px-2 sm:px-4 py-2 whitespace-nowrap text-right">
-      <span className={`font-mono text-lg font-medium ${row.rank === 1 ? 'text-green-800 dark:text-green-400' : 'text-yellow-800 dark:text-yellow-400'}`}>
-        {formatTimeDiff(row.time, row.wr_time)}
-      </span>
+    <td className="px-2 sm:px-4 py-2 whitespace-nowrap text-right text-lg">
+      <WrGap time={row.time} wrTime={row.wr_time} />
     </td>
     <td className="px-2 sm:px-4 py-2 whitespace-nowrap text-right">
       {row.startspeed !== -1 ? (
@@ -133,7 +116,7 @@ export default function LeaderboardTable({
               <SortableTh label="Rank" field="rank" className="w-14 sm:w-24" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Player" field="player" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Time" field="time" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
-              <SortableTh label="Diff" field="wrDiff" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
+              <SortableTh label="WR Gap" field="wrDiff" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Start Speed" field="speed" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
               <SortableTh label="Date" field="date" align="right" onSort={onSort} sortField={sortField} sortDirection={sortDirection} />
             </tr>

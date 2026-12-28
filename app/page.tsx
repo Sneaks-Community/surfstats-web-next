@@ -1,11 +1,4 @@
-import {
-  Users,
-  Map as MapIcon,
-  Trophy,
-  Activity,
-  Flag,
-  Layers,
-} from 'lucide-react';
+import { Activity, Layers, Map as MapIcon, Star, Target, Trophy, Users } from 'lucide-react';
 import { getMapImagesUrl, SITE_DESCRIPTION, SITE_TITLE } from '@/lib/utils';
 import { getSiteUrl } from '@/lib/site-url';
 import { serializeJsonLd, websiteJsonLd } from '@/lib/structured-data';
@@ -106,9 +99,9 @@ export default async function Home() {
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(6,auto)] gap-3">
             <StatTile icon={Users} value={stats.playerCount} label="Total Players" accent="primary" dense />
             <StatTile icon={Activity} value={stats.playersMonth} label="Active (30d)" accent="secondary" dense />
-            <StatTile icon={Trophy} value={stats.totalPoints} label="Total Points" accent="primary" dense />
+            <StatTile icon={Star} value={stats.totalPoints} label="Total Points" accent="primary" dense />
             <StatTile icon={MapIcon} value={stats.mapCompletions} label="Map Completions" accent="secondary" dense />
-            <StatTile icon={Flag} value={stats.bonusCompletions} label="Bonus Completions" accent="primary" dense />
+            <StatTile icon={Target} value={stats.bonusCompletions} label="Bonus Completions" accent="primary" dense />
             <StatTile icon={Layers} value={stats.stageCompletions} label="Stage Completions" accent="secondary" dense />
           </div>
 

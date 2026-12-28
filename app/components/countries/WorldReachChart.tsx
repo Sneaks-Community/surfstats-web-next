@@ -188,7 +188,7 @@ export default function WorldReachChart({ data }: WorldReachChartProps) {
   );
 
   if (data.length === 0) {
-    return <ChartEmptyState title="Global Reach" message="No country data available" />;
+    return <ChartEmptyState title="Players by Country" message="No country data available" />;
   }
 
   const hasBuckets = thresholds.length > 0;
@@ -198,7 +198,7 @@ export default function WorldReachChart({ data }: WorldReachChartProps) {
       {/* Fixed height: a responsive, maintainAspectRatio:false canvas in an unsized flex-1/h-full
           parent feeds back on itself and grows without bound. */}
       <div className="relative w-full h-[300px] sm:h-[420px]">
-        <Chart type="choropleth" data={chartData} options={options} aria-label="Global Reach" />
+        <Chart type="choropleth" data={chartData} options={options} aria-label="Players by Country" />
       </div>
       {hasBuckets && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">

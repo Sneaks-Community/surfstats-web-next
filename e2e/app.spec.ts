@@ -125,14 +125,14 @@ test.describe('players list', () => {
   test('keeps a tie on one rank across the page boundary', async ({ page }) => {
     const rankCells = async (p: number) => {
       await page.goto(`/players?page=${p}`);
-      return page.locator('main').getByText(/^#\d+$/).allTextContents();
+      return page.locator('main .divide-y > div > div:first-child').allTextContents();
     };
 
     const one = await rankCells(1);
     const two = await rankCells(2);
     expect(one).toHaveLength(20);
-    expect(one.slice(-3)).toEqual(['#18', '#18', '#18']);
-    expect(two.slice(0, 3)).toEqual(['#18', '#18', '#18']);
+    expect(one.slice(-3)).toEqual(['18', '18', '18']);
+    expect(two.slice(0, 3)).toEqual(['18', '18', '18']);
   });
 });
 

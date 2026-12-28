@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
-import { Users, ChevronRight, Clock, Check, Copy, X, Mountain } from 'lucide-react';
+import { Users, ChevronRight, Clock, Check, Copy, X } from 'lucide-react';
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
-import { getTierColor } from '@/lib/tierColors';
+import TierBadge from '@/components/TierBadge';
 import { isSurfMap, mapImageUrl } from '@/lib/utils';
 import type { ServerStatus, Player } from '@/lib/server-status';
 
@@ -48,7 +48,6 @@ function StatusDot({ server }: { server: ServerStatus }) {
 }
 
 function MapLabel({ map, tier }: { map?: string; tier: number | null }) {
-  const tierColor = tier === null ? null : getTierColor(tier);
   return (
     <div className="flex items-center gap-2 min-w-0">
       {isSurfMap(map) ? (
@@ -60,14 +59,7 @@ function MapLabel({ map, tier }: { map?: string; tier: number | null }) {
           {map ?? 'Unknown map'}
         </span>
       )}
-      {/* TierBadge is 30px tall; this stays on the 20px text line so cards keep one height. */}
-      {tierColor && (
-        <span
-          className={`inline-flex h-5 shrink-0 items-center gap-1 rounded border px-1.5 text-xs font-bold uppercase tracking-wider ${tierColor.bg} ${tierColor.text} ${tierColor.border}`}
-        >
-          <Mountain className="h-3 w-3" />T{tier}
-        </span>
-      )}
+      {tier !== null && <TierBadge tier={tier} />}
     </div>
   );
 }

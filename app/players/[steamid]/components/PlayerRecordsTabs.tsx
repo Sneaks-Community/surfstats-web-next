@@ -11,6 +11,7 @@ import { formatTime, formatDate, sortRecords, matchesQuery, wrDiff, ITEMS_PER_PA
 import { useDisplayTz } from '@/lib/ClientConfigContext';
 import { useTabs } from '@/hooks/useTabs';
 import TierBadge from '@/components/TierBadge';
+import WrGap from '@/components/WrGap';
 import { ZoneGroupBadge, StageBadge } from '@/components/RecordBadges';
 import { clientError } from '@/lib/client-logger';
 import { getErrorMessage, isAbortError } from '@/lib/errors';
@@ -359,16 +360,6 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
     currentData.page * ITEMS_PER_PAGE
   );
 
-  // Get color for WR diff percentage
-  const getDiffColor = (percent: number | null): string => {
-    if (percent === null) return 'text-text-muted';
-    if (percent < 5) return 'text-emerald-800 dark:text-emerald-400';
-    if (percent < 15) return 'text-lime-800 dark:text-lime-400';
-    if (percent < 25) return 'text-yellow-800 dark:text-yellow-400';
-    if (percent < 50) return 'text-orange-800 dark:text-orange-400';
-    return 'text-red-800 dark:text-red-400';
-  };
-
   // Loaded list length, else the authoritative overview count, so badges are right before load.
   const finishedCount = (tabId: TabType): number => {
     switch (tabId) {
@@ -432,7 +423,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                   {getTabCount(tab.id) ?? '–'}
                 </span>
                 {isActive && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-500 sm:hidden" />
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary sm:hidden" />
                 )}
               </button>
             );
@@ -448,19 +439,20 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
               <button
                 key={filter.id}
                 onClick={() => handleStatusChange(filter.id)}
+                aria-pressed={isActive}
                 className={`px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-center gap-1 sm:gap-2 transition-colors relative ${
                   isActive
                     ? 'bg-surface-hover text-text'
                     : 'text-text-muted hover:text-text hover:bg-surface-hover/50'
                 }`}
               >
-                <Icon className={`h-4 w-4 ${isActive ? 'text-primary-500' : ''}`} />
+                <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : ''}`} />
                 <span className="text-xs sm:text-sm">{filter.label}</span>
                 <span className="bg-surface-active text-text-muted text-xs px-1.5 sm:px-2 py-0.5 rounded-full">
                   {filter.count ?? '–'}
                 </span>
                 {isActive && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-500 hidden sm:block" />
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary hidden sm:block" />
                 )}
               </button>
             );
@@ -501,7 +493,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
             {statusFilter === 'finished' && (
               <>
                 {/* Desktop sortable headers */}
-                <div className="hidden sm:flex px-6 py-2 bg-surface-hover/50 border-b border-border items-center gap-4 text-sm font-medium text-text-muted">
+                <div className="hidden sm:flex px-4 py-2 bg-surface-hover/50 border-b border-border items-center gap-4 text-sm font-medium text-text-muted">
                   {sortButton('map', 'Map', 'flex-1 min-w-0')}
                   {activeTab === 'maps'
                     ? sortButton('tier', 'Tier', 'w-20 justify-end text-right')
@@ -509,7 +501,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                   {sortButton('rank', 'Rank', 'w-16 justify-end text-right')}
                   {sortButton('time', 'Time', 'w-24 justify-end text-right')}
                   {activeTab === 'maps'
-                    ? sortButton('wrDiff', 'WR Diff', 'w-20 justify-end text-right')
+                    ? sortButton('wrDiff', 'WR Gap', 'w-20 justify-end text-right')
                     : <div className="w-20" />}
                   {sortButton('date', 'Date', 'w-24 justify-end text-right')}
                 </div>
@@ -521,7 +513,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                     {activeTab === 'maps' && sortButton('tier', 'Tier')}
                     {sortButton('rank', 'Rk')}
                     {sortButton('time', 'Time')}
-                    {activeTab === 'maps' && sortButton('wrDiff', 'WR')}
+                    {activeTab === 'maps' && sortButton('wrDiff', 'Gap')}
                     {sortButton('date', 'Date')}
                   </div>
                 </div>
@@ -531,7 +523,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
             {statusFilter === 'incomplete' && (
               <>
                 {/* Desktop sortable headers */}
-                <div className="hidden sm:flex px-6 py-2 bg-surface-hover/50 border-b border-border items-center gap-4 text-sm font-medium text-text-muted">
+                <div className="hidden sm:flex px-4 py-2 bg-surface-hover/50 border-b border-border items-center gap-4 text-sm font-medium text-text-muted">
                   {sortButton('map', 'Map', 'flex-1 min-w-0')}
                   {activeTab === 'maps' ? (
                     <>
@@ -561,54 +553,42 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
             <div className="divide-y divide-border">
               {/* Finished records */}
               {statusFilter === 'finished' && activeTab === 'maps' &&
-                (paginatedRecords as PlayerMapTime[]).map((record, i) => {
-                  const wrTimeDiff = record.wr_time ? record.runtimepro - record.wr_time : null;
-                  const wrPercent = record.wr_time
-                    ? Math.min(100, ((record.runtimepro - record.wr_time) / record.wr_time) * 100)
-                    : null;
-
-                  return (
-                    <div
-                      key={`${record.mapname}-${i}`}
-                      className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <MapLinkWithPreview mapname={record.mapname}>
-                          {record.mapname}
-                        </MapLinkWithPreview>
+                (paginatedRecords as PlayerMapTime[]).map((record, i) => (
+                  <div
+                    key={`${record.mapname}-${i}`}
+                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <MapLinkWithPreview mapname={record.mapname}>
+                        {record.mapname}
+                      </MapLinkWithPreview>
+                    </div>
+                    <div className="sm:w-20 flex justify-end">
+                      <TierBadge tier={record.tier} />
+                    </div>
+                    <div className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm">
+                      <div className="sm:w-16 text-left sm:text-right">
+                        <span className="sm:hidden text-text-muted mr-1">Rk:</span>
+                        <span className="text-text-muted">#{record.player_rank}</span>
                       </div>
-                      <div className="sm:w-20 flex justify-end">
-                        <TierBadge tier={record.tier} />
+                      <div className="sm:w-24 text-left sm:text-right font-mono text-text">
+                        {formatTime(record.runtimepro)}
                       </div>
-                      <div className="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm">
-                        <div className="sm:w-16 text-left sm:text-right">
-                          <span className="sm:hidden text-text-muted mr-1">Rk:</span>
-                          <span className="text-text-muted">#{record.player_rank}</span>
-                        </div>
-                        <div className="sm:w-24 text-left sm:text-right font-mono text-text">
-                          {formatTime(record.runtimepro)}
-                        </div>
-                        {wrTimeDiff !== null && wrTimeDiff > 0 && (
-                          <div className="sm:w-20 text-left sm:text-right">
-                            <span className={`font-mono ${getDiffColor(wrPercent)}`}>
-                              +{formatTime(wrTimeDiff)}
-                            </span>
-                          </div>
-                        )}
-                        {(!wrTimeDiff || wrTimeDiff <= 0) && <div className="sm:w-20 hidden sm:block" />}
-                        <div className="sm:w-24 text-left sm:text-right text-text-muted">
-                          {formatDate(record.date, displayTz)}
-                        </div>
+                      <div className="sm:w-20 text-left sm:text-right">
+                        <WrGap time={record.runtimepro} wrTime={record.wr_time} />
+                      </div>
+                      <div className="sm:w-24 text-left sm:text-right text-text-muted">
+                        {formatDate(record.date, displayTz)}
                       </div>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
 
               {statusFilter === 'finished' && activeTab === 'bonuses' &&
                 (paginatedRecords as PlayerBonusTime[]).map((record, i) => (
                   <div
                     key={`${record.mapname}-${record.zonegroup}-${i}`}
-                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
+                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
                   >
                     <div className="flex-1 min-w-0 flex items-center gap-2">
                       <MapLinkWithPreview mapname={record.mapname}>
@@ -636,7 +616,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                 (paginatedRecords as PlayerStageTime[]).map((record, i) => (
                   <div
                     key={`${record.map}-${record.stage}-${i}`}
-                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
+                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
                   >
                     <div className="flex-1 min-w-0 flex items-center gap-2">
                       <MapLinkWithPreview mapname={record.map}>
@@ -665,7 +645,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                 (paginatedRecords as IncompleteMap[]).map((record, i) => (
                   <div
                     key={`${record.mapname}-${i}`}
-                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
+                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
                   >
                     <div className="flex-1 min-w-0">
                       <MapLinkWithPreview mapname={record.mapname}>
@@ -700,7 +680,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                 (paginatedRecords as IncompleteBonus[]).map((record, i) => (
                   <div
                     key={`${record.mapname}-${record.zonegroup}-${i}`}
-                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
+                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
                   >
                     <div className="flex-1 min-w-0 flex items-center gap-2">
                       <MapLinkWithPreview mapname={record.mapname}>
@@ -725,7 +705,7 @@ export default function PlayerRecordsTabs({ steamid, counts }: PlayerRecordsTabs
                 (paginatedRecords as IncompleteStage[]).map((record, i) => (
                   <div
                     key={`${record.map}-${record.stage}-${i}`}
-                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"
+                    className="px-2 sm:px-4 py-2 hover:bg-surface-hover/50 transition-colors flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"
                   >
                     <div className="flex-1 min-w-0 flex items-center gap-2">
                       <MapLinkWithPreview mapname={record.map}>

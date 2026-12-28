@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from '@/components/Link';
 import Image from 'next/image';
 import PlayerAvatar from '@/components/PlayerAvatar';
+import TierBadge from '@/components/TierBadge';
 import { useRouter } from 'next/navigation';
 import { Search, User, Map } from 'lucide-react';
 import { useMapImagesUrl } from '@/lib/ClientConfigContext';
@@ -319,9 +320,7 @@ export function SearchDropdown() {
                     <span className="text-text text-sm font-medium truncate flex-1">
                       {map.mapname}
                     </span>
-                    <span className="text-text-muted text-xs shrink-0">
-                      T{map.tier}
-                    </span>
+                    <TierBadge tier={map.tier} />
                   </Link>
                 );
               })}

@@ -2,7 +2,7 @@ import Link from '@/components/Link';
 import { Search as SearchIcon, Map as MapIcon, Users, ChevronRight } from 'lucide-react';
 import MapImage from '@/components/MapImage';
 import MapLinkWithPreview from '@/components/MapLinkWithPreview';
-import { getTierColor } from '@/lib/tierColors';
+import TierBadge from '@/components/TierBadge';
 import { mapImageUrl, getMapImagesUrl, MIN_SEARCH_LENGTH } from '@/lib/utils';
 import { validateSearchQuery, validatePlayerName } from '@/lib/validators';
 import { searchMaps } from '@/lib/map-cache';
@@ -85,7 +85,7 @@ export default async function SearchPage({
                     className="flex items-center justify-between p-4 hover:bg-surface-hover/50 transition-colors group"
                   >
                     <div>
-                      <div className="font-medium text-primary group-hover:text-primary transition-colors">
+                      <div className="font-medium text-primary group-hover:underline">
                         {validatePlayerName(player.name)}
                       </div>
                       <div className="text-xs text-text-placeholder mt-0.5">{player.steamid}</div>
@@ -108,7 +108,7 @@ export default async function SearchPage({
             
             {players.length === 10 && (
               <div className="text-center">
-                <Link href={`/players?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:text-primary transition-colors underline">
+                <Link href={`/players?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
                   View all player results &rarr;
                 </Link>
               </div>
@@ -118,7 +118,7 @@ export default async function SearchPage({
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h2 className="text-xl font-semibold text-text flex items-center gap-2">
-                <MapIcon className="h-5 w-5 text-blue-500" />
+                <MapIcon className="h-5 w-5 text-primary" />
                 Maps
               </h2>
               <span className="text-sm text-text-placeholder">{maps.length} results</span>
@@ -143,10 +143,10 @@ export default async function SearchPage({
                         />
                       </div>
                       <div>
-                        <MapLinkWithPreview mapname={map.mapname} className="font-medium text-primary group-hover:text-primary transition-colors">
+                        <MapLinkWithPreview mapname={map.mapname}>
                           {map.mapname}
                         </MapLinkWithPreview>
-                        <div className={`text-xs mt-0.5 ${getTierColor(map.tier).text}`}>Tier {map.tier}</div>
+                        <div className="mt-1 flex"><TierBadge tier={map.tier} /></div>
                       </div>
                     </div>
                     <ChevronRight className="h-5 w-5 text-text-placeholder group-hover:text-text-muted transition-colors" />
@@ -161,7 +161,7 @@ export default async function SearchPage({
             
             {maps.length === 10 && (
               <div className="text-center">
-                <Link href={`/maps?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:text-primary transition-colors underline">
+                <Link href={`/maps?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
                   View all map results &rarr;
                 </Link>
               </div>

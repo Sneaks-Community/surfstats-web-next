@@ -10,8 +10,8 @@ export default function CountriesTableSkeleton() {
       </div>
       <div className="divide-y divide-border">
         {Array.from({ length: 20 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 px-4 py-2.5">
-            <Skeleton className="h-4 w-8 rounded" />
+          <div key={i} className="flex items-center gap-3 px-4 py-2">
+            <Skeleton className="h-7 w-8 rounded" />
             <Skeleton className="h-4 flex-1 max-w-xs rounded" />
             <Skeleton className="h-4 w-20 rounded" />
             <Skeleton className="h-4 w-16 rounded" />

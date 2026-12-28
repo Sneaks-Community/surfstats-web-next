@@ -19,7 +19,7 @@ export default function SortIcon({
   field,
   sortField,
   sortDirection,
-  activeClassName = 'text-primary-500',
+  activeClassName = 'text-primary',
   inactiveClassName = 'text-text-muted opacity-50',
 }: SortIconProps) {
   if (sortField !== field) {

@@ -1,5 +1,6 @@
 import Link from '@/components/Link';
 import PlayerAvatar from '@/components/PlayerAvatar';
+import RankMedal from '@/components/RankMedal';
 import SortLink from '@/components/SortLink';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 
@@ -87,15 +88,15 @@ function Row({ player, avatar }: { player: PlayerListEntry; avatar?: { avatarmed
   const lastSeen = player.lastseen ? formatDate(player.lastseen, getDisplayTz()) : 'Never';
   return (
     <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 hover:bg-surface-hover/50 transition-colors">
-      <div className="w-11 sm:w-20 text-xs sm:text-sm font-medium text-text-muted tabular-nums">
-        <span className="hidden sm:inline">#</span>{player.rank}
+      <div className="w-11 sm:w-20">
+        <RankMedal rank={player.rank} />
       </div>
       <div className="flex-1 min-w-0 flex items-center gap-2">
         <PlayerAvatar src={avatar?.avatarmedium} name={player.name} className="h-7 w-7 rounded-full text-[11px]" />
         <div className="min-w-0">
           <Link
             href={`/players/${player.steamid}`}
-            className="block text-primary hover:text-primary font-medium transition-colors truncate"
+            className="block text-primary hover:underline font-medium truncate"
           >
             {player.name || 'Unknown'}
           </Link>

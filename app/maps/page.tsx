@@ -6,7 +6,7 @@ import MapFilters from '@/components/MapFilters';
 import MapsGridSkeleton from '@/components/MapsGridSkeleton';
 import { SkeletonScreen } from '@/components/Skeleton';
 import { NavigationPendingProvider, PendingContent } from '@/components/NavigationPending';
-import { getTierColor } from '@/lib/tierColors';
+import TierBadge from '@/components/TierBadge';
 import { mapImageUrl, getMapImagesUrl, parseIntParam, isStagedMap, ITEMS_PER_PAGE } from '@/lib/utils';
 import Pagination from '@/components/Pagination';
 import type { MapMetadata } from '@/lib/map-cache';
@@ -120,57 +120,52 @@ export default async function MapsPage({
       <NavigationPendingProvider>
         <PendingContent className="space-y-6" fallback={<SkeletonScreen label="Loading maps..."><MapsGridSkeleton count={paginatedMaps.length || ITEMS_PER_PAGE} /></SkeletonScreen>}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {paginatedMaps.map((map, i) => {
-              const tierColor = getTierColor(map.tier);
-              return (
-                <Link href={`/maps/${map.mapname}`} key={map.mapname} className="group block bg-surface border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-colors">
-                  <div className="relative aspect-video bg-surface-hover w-full overflow-hidden">
-                    <MapImage
-                      src={mapImageUrl(mapImagesUrl, map.mapname)}
-                      alt={map.mapname}
-                      unoptimized
-                      fill
-                      loading={i < 4 ? 'eager' : undefined} // first row: the LCP image
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      referrerPolicy="no-referrer"
-                    />
-                    {/* Dark at the bottom so the white name reads over bright, dark and missing images. */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 via-50% to-transparent" />
-                    <div className="absolute bottom-2 left-3 right-3">
-                      <h3 className="text-lg font-bold text-white truncate drop-shadow-lg">{map.mapname}</h3>
-                      <span className={`inline-block mt-1 px-2 py-0.5 bg-black/50 backdrop-blur-sm text-xs font-semibold rounded-md ${tierColor.imageText}`}>
-                        Tier {map.tier}
-                      </span>
-                    </div>
-                  <div className="absolute top-2 right-2 flex items-center gap-3 px-2 py-1 bg-black/50 backdrop-blur-sm rounded-md text-xs text-white">
-                    <span className="flex items-center gap-1">
-                      <Users className="h-3 w-3" />
-                      {map.completions.toLocaleString()}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Target className="h-3 w-3" />
-                      {map.bonuses || 0}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      {isStagedMap(map) ? (
-                        <>
-                          <Layers className="h-3 w-3" />
-                          {map.stages}
-                        </>
-                      ) : map.checkpoints > 0 ? (
-                        <>
-                          <Flag className="h-3 w-3" />
-                          {map.checkpoints}
-                        </>
-                      ) : (
-                        'Linear'
-                      )}
-                    </span>
+            {paginatedMaps.map((map, i) => (
+              <Link href={`/maps/${map.mapname}`} key={map.mapname} className="group block bg-surface border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-colors">
+                <div className="relative aspect-video bg-surface-hover w-full overflow-hidden">
+                  <MapImage
+                    src={mapImageUrl(mapImagesUrl, map.mapname)}
+                    alt={map.mapname}
+                    unoptimized
+                    fill
+                    loading={i < 4 ? 'eager' : undefined} // first row: the LCP image
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                    referrerPolicy="no-referrer"
+                  />
+                  {/* Dark at the bottom so the white name reads over bright, dark and missing images. */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 via-50% to-transparent" />
+                  <div className="absolute bottom-2 left-3 right-3">
+                    <h3 className="text-lg font-bold text-white truncate drop-shadow-lg">{map.mapname}</h3>
+                    <TierBadge tier={map.tier} variant="image" className="mt-1" />
                   </div>
-                  </div>
-                </Link>
-              );
-            })}
+                <div className="absolute top-2 right-2 flex items-center gap-3 px-2 py-1 bg-black/50 backdrop-blur-sm rounded-md text-xs text-white">
+                  <span className="flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {map.completions.toLocaleString()}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Target className="h-3 w-3" />
+                    {map.bonuses || 0}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    {isStagedMap(map) ? (
+                      <>
+                        <Layers className="h-3 w-3" />
+                        {map.stages}
+                      </>
+                    ) : map.checkpoints > 0 ? (
+                      <>
+                        <Flag className="h-3 w-3" />
+                        {map.checkpoints}
+                      </>
+                    ) : (
+                      'Linear'
+                    )}
+                  </span>
+                </div>
+                </div>
+              </Link>
+            ))}
           </div>
 
           {paginatedMaps.length === 0 && (

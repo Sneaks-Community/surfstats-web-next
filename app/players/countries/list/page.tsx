@@ -2,8 +2,10 @@ import Link from '@/components/Link';
 import { ArrowLeft } from 'lucide-react';
 import { getCountriesRankingFromCache, sortCountries } from '@/lib/country-cache';
 import type { CountrySortKey } from '@/lib/country-cache';
+import { getPrimaryCountryName } from '@/lib/countries';
 import { getPlayerCountFromCache } from '@/lib/registry-cache';
 import CountryBadge from '@/components/CountryBadge';
+import RankMedal from '@/components/RankMedal';
 import Pagination from '@/components/Pagination';
 import SortableTableHeader from '@/components/SortableTableHeader';
 import CountriesTableSkeleton from '@/components/CountriesTableSkeleton';
@@ -59,7 +61,7 @@ export default async function CountriesListPage({
           className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text transition-colors mb-3"
         >
           <ArrowLeft className="h-4 w-4" />
-          Global Reach
+          Back to Countries
         </Link>
         <h1 className="text-3xl font-bold text-text">All Countries</h1>
         <p className="text-text-muted">
@@ -117,24 +119,25 @@ export default async function CountriesListPage({
                 <tbody className="bg-surface divide-y divide-border">
                   {countries.map((country) => (
                     <tr key={country.country_code} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="px-4 py-2.5 whitespace-nowrap text-sm font-medium text-text-muted">
-                        #{country.rank}
+                      <td className="px-4 py-2 whitespace-nowrap">
+                        <RankMedal rank={country.rank} />
                       </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
+                      <td className="px-4 py-2 whitespace-nowrap">
                         <Link
                           href={`/players/countries/${country.country_code}`}
-                          className="flex items-center gap-2 hover:text-primary transition-colors"
+                          className="flex w-fit items-center gap-2 text-sm font-medium text-primary hover:underline"
                         >
                           <CountryBadge
                             countryCode={country.country_code}
-                            showName={true}
+                            showName={false}
                           />
+                          {getPrimaryCountryName(country.country_code) ?? country.country}
                         </Link>
                       </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-sm text-text">
+                      <td className="px-4 py-2 whitespace-nowrap text-sm text-text tabular-nums">
                         {country.total_points.toLocaleString()}
                       </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-sm text-text">
+                      <td className="px-4 py-2 whitespace-nowrap text-sm text-text tabular-nums">
                         {country.player_count.toLocaleString()}
                       </td>
                     </tr>

@@ -1,8 +1,7 @@
-import { Mountain } from 'lucide-react';
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
 import MapLinkWithPreview from '@/components/MapLinkWithPreview';
-import { getTierColor } from '@/lib/tierColors';
+import TierBadge from '@/components/TierBadge';
 import { mapImageUrl } from '@/lib/utils';
 
 export interface FeaturedMapEntry {
@@ -46,16 +45,7 @@ export default function FeaturedMaps({
               className="object-cover transition-transform duration-300 group-hover:scale-105"
               referrerPolicy="no-referrer"
             />
-            {/* Solid dark chip, not the translucent TierBadge, so the tier stays legible over
-                bright skies (same as the /maps grid). */}
-            <div className="absolute top-2 left-2">
-              <span
-                className={`flex items-center gap-1 rounded-md bg-black/60 backdrop-blur-sm px-2 py-1 text-xs font-bold uppercase tracking-wider ring-1 ring-white/10 ${getTierColor(m.tier).imageText}`}
-              >
-                <Mountain className="h-3 w-3" />
-                T{m.tier}
-              </span>
-            </div>
+            <TierBadge tier={m.tier} variant="image" className="absolute top-2 left-2" />
           </Link>
           <div className="p-2.5">
             <MapLinkWithPreview mapname={m.mapname}>{m.mapname}</MapLinkWithPreview>

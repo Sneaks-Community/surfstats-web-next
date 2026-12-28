@@ -39,7 +39,7 @@ export default async function CountriesPage() {
   // Rank is the position in this player-count list, not the ranking's points rank.
   const topCountries: TopCountryEntry[] = byPlayers.slice(0, 10).map((c, i) => ({
     code: c.country_code,
-    name: c.country,
+    name: getPrimaryCountryName(c.country_code) ?? c.country,
     players: c.player_count,
     rank: i + 1,
   }));
@@ -57,7 +57,7 @@ export default async function CountriesPage() {
         <section className="bg-surface border border-border rounded-xl overflow-hidden">
           <PanelHeader
             icon={Globe}
-            title="Global Reach"
+            title="Players by Country"
             action={{ href: '/players/countries/list', label: 'All countries →' }}
           />
           <div className="grid grid-cols-1 lg:grid-cols-3">

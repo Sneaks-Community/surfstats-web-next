@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { getSteamProfileUrl } from '@/lib/steam';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Skeleton } from '@/components/Skeleton';
-import { Map as MapIcon, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronRight, ChevronDown, User, type LucideIcon } from 'lucide-react';
+import { Map as MapIcon, Flag, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronRight, ChevronDown, User, type LucideIcon } from 'lucide-react';
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
 import StatTile from '@/components/StatTile';
@@ -39,7 +39,7 @@ function WorldRecord({ map }: { map: MapMetadata }) {
             <>
               by{' '}
               {map.wr_holder_steamid ? (
-                <Link href={`/players/${map.wr_holder_steamid}`} className="font-medium text-primary hover:text-primary-hover transition-colors">{holder}</Link>
+                <Link href={`/players/${map.wr_holder_steamid}`} className="font-medium text-primary hover:underline">{holder}</Link>
               ) : (
                 <span className="font-medium text-text">{holder}</span>
               )}
@@ -125,9 +125,9 @@ function RelatedMapList({ title, icon: Icon, maps }: {
             href={`/maps/${m.mapname}`}
             className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover/50 transition-colors group"
           >
-            <span className="font-medium text-text group-hover:text-primary transition-colors truncate">{m.mapname}</span>
-            <span className="flex items-center gap-3 shrink-0 text-xs text-text-muted">
-              Tier {m.tier}
+            <span className="font-medium text-primary group-hover:underline truncate">{m.mapname}</span>
+            <span className="flex items-center gap-3 shrink-0">
+              <TierBadge tier={m.tier} />
               <ChevronRight className="h-4 w-4 text-text-placeholder group-hover:text-text-muted transition-colors" />
             </span>
           </Link>
@@ -227,7 +227,7 @@ export default async function MapProfilePage({
                   </span></OnSurface>
                 ) : map.checkpoints > 0 ? (
                   <OnSurface><span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
-                    <MapIcon className="h-3 w-3" /> {map.checkpoints} Checkpoints
+                    <Flag className="h-3 w-3" /> {map.checkpoints} Checkpoints
                   </span></OnSurface>
                 ) : (
                   <OnSurface><span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
@@ -264,7 +264,7 @@ export default async function MapProfilePage({
                       href={profileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary hover:text-primary transition-colors underline"
+                      className="font-medium text-primary hover:underline"
                     >
                       {validatePlayerName(map.mapper)}
                     </a>

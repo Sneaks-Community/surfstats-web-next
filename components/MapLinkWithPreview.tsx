@@ -106,7 +106,7 @@ export default function MapLinkWithPreview({
     borderRadius: '8px',
     overflow: 'hidden',
     boxShadow: '0 10px 25px rgba(0, 0, 0, 0.5)',
-    border: '2px solid rgba(16, 185, 129, 0.3)',
+    border: '1px solid var(--color-border)',
     opacity: isFadingIn ? 1 : 0,
     transition: 'opacity 150ms ease-in-out',
     transform: thumbnailPosition === 'right' 

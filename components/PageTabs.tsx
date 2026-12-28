@@ -47,9 +47,9 @@ export default function PageTabs({ overview, times }: PageTabsProps) {
                     : 'text-text-muted hover:text-text hover:bg-surface-hover/50'
                 }`}
               >
-                <Icon className={`h-4 w-4 sm:h-5 sm:w-5 ${isActive ? 'text-primary-500' : ''}`} />
+                <Icon className={`h-4 w-4 sm:h-5 sm:w-5 ${isActive ? 'text-primary' : ''}`} />
                 <span className="font-medium text-sm sm:text-base">{tab.label}</span>
-                {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-500" />}
+                {isActive && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />}
               </button>
             );
           })}

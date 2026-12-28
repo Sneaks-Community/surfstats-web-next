@@ -1,6 +1,6 @@
 import Link from '@/components/Link';
 import { getSteamProfileUrl, type SteamAvatarSet } from '@/lib/steam';
-import { Activity, Clock } from 'lucide-react';
+import { Map as MapIcon, Star } from 'lucide-react';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 import { validatePlayerName } from '@/lib/validators';
@@ -159,7 +159,7 @@ export default function PlayerProfileContent({
               </div>
             </div>
             {/* Its own line until lg, where it fits beside the name. */}
-            <dl className="flex shrink-0 divide-x divide-border pb-2 sm:basis-full lg:basis-auto">
+            <dl className="flex shrink-0 divide-x divide-border pb-2 sm:basis-full lg:basis-auto lg:pb-0">
               {standing.map(({ label, value }) => (
                 <div key={label} className="flex flex-col-reverse px-4 first:pl-0 last:pr-0 sm:px-5">
                   <dt className="mt-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">{label}</dt>
@@ -170,8 +170,8 @@ export default function PlayerProfileContent({
           </div>
           
           <div className={`grid grid-cols-2 gap-2 ${hasPlaytime ? 'lg:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_2fr]' : 'xl:grid-cols-[1fr_1fr_2fr]'}`}>
-            <StatTile icon={Activity} value={counts.maps} label="Maps Completed" accent="secondary" />
-            <StatTile icon={Clock} value={player.points} label="Points" accent="primary" />
+            <StatTile icon={MapIcon} value={counts.maps} label="Maps Completed" accent="secondary" />
+            <StatTile icon={Star} value={player.points} label="Points" accent="primary" />
             {hasPlaytime && (
               // Spans the row while tiles sit two-up, so the third tile isn't left alone.
               <div className="col-span-2 lg:col-span-1 grid">
