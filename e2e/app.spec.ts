@@ -69,6 +69,19 @@ test.describe('search', () => {
   });
 });
 
+test.describe('addresses', () => {
+  for (const id of ['STEAM_1:0:10000', 'STEAM_1%3A0%3A10000']) {
+    test(`opens the profile at /players/${id}`, async ({ page }) => {
+      await page.goto(`/players/${id}`);
+      await expect(page.getByRole('heading', { name: 'surfer00', level: 1 })).toBeVisible();
+    });
+  }
+
+  test('answers 404 for a malformed percent escape', async ({ request }) => {
+    expect((await request.get('/players/%E0%A4%A')).status()).toBe(404);
+  });
+});
+
 test.describe('missing map', () => {
   test('keeps the 404 status, names the map and links the nearest one', async ({ page }) => {
     const response = await page.goto('/maps/surf_fixtrue');

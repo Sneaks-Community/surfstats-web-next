@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { isTrustedRequest } from '@/lib/origin-guard';
 import { waitForCacheReady } from '@/lib/valkey';
-import { cacheUnavailableHtml, tooManyRequestsHtml } from '@/lib/cache-unavailable-page';
+import { cacheUnavailableHtml, notFoundHtml, tooManyRequestsHtml } from '@/lib/cache-unavailable-page';
 import { STATIC_SECURITY_HEADERS, contentSecurityPolicy } from '@/lib/security-headers';
 
 // next.config.ts headers() only reach rendered routes, so each short-circuit below carries the
@@ -32,11 +32,17 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   // Decoded, so an encoded `/%61pi/...` meets the API gates whatever Next's router decodes.
-  let decoded = pathname;
+  let decoded: string;
   try {
     decoded = decodeURIComponent(pathname);
   } catch {
-    // Malformed escape: Next cannot route it either.
+    // Malformed escape, e.g. `/maps/%E0%A4%A`: no route can match it, and Next answers 500.
+    return pathname.startsWith('/api/')
+      ? NextResponse.json({ error: 'Not found' }, { status: 404, headers: shortCircuitHeaders })
+      : new NextResponse(notFoundHtml(), {
+          status: 404,
+          headers: { ...shortCircuitHeaders, 'content-type': 'text/html; charset=utf-8' },
+        });
   }
   const isApi = decoded.startsWith('/api/');
 

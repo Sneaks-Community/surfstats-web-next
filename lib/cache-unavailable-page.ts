@@ -58,3 +58,12 @@ export function tooManyRequestsHtml(resetSeconds: number): string {
     { href: '/', label: 'Back to home' }
   );
 }
+
+/** 404 page for an address with a malformed percent escape, which Next cannot route. */
+export function notFoundHtml(): string {
+  return errorPageHtml(
+    'Page not found',
+    'This address is not valid. Check the link, or start from the home page.',
+    { href: '/', label: 'Back to home' }
+  );
+}
