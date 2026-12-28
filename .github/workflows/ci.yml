@@ -58,11 +58,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      # Both run to the end: a query can fail on one vendor only.
+      # All run to the end: a query can fail on one vendor only.
       fail-fast: false
       matrix:
         db:
           - { name: MariaDB 11.4, image: 'mariadb:11.4' }
+          - { name: MariaDB 12.3, image: 'mariadb:12.3' }
           - { name: MySQL 8.4, image: 'mysql:8.4' }
 
     services:

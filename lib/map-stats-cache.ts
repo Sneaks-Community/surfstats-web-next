@@ -213,7 +213,7 @@ export async function getBonusCompletionsOverTimeFromCache(
           COUNT(*) as count
         FROM ck_bonus
         WHERE mapname = ?
-        GROUP BY DATE_FORMAT(date, '%Y-%m'), zonegroup
+        GROUP BY DATE_FORMAT(date, '%Y-%m-01'), zonegroup
         ORDER BY date ASC, zonegroup ASC
       `, [validMapname]);
 
@@ -256,7 +256,7 @@ export async function getCompletionsOverTimeFromCache(
           COUNT(*) as count
         FROM ck_playertimes
         WHERE mapname = ?
-        GROUP BY DATE_FORMAT(date, '%Y-%m')
+        GROUP BY DATE_FORMAT(date, '%Y-%m-01')
         ORDER BY date ASC
       `, [validMapname]);
 

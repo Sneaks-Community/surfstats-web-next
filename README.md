@@ -212,7 +212,7 @@ docker run -d --rm --name surfstats-it-db -e MARIADB_ROOT_PASSWORD=test -p 3306:
 npm run test:integration
 ```
 
-`INTEGRATION_DB_HOST`, `INTEGRATION_DB_PORT` and `INTEGRATION_DB_ROOT_PASSWORD` override the defaults (`127.0.0.1`, `3306`, `test`). CI runs both against MariaDB 11.4 and MySQL 8.4.
+`INTEGRATION_DB_HOST`, `INTEGRATION_DB_PORT` and `INTEGRATION_DB_ROOT_PASSWORD` override the defaults (`127.0.0.1`, `3306`, `test`). CI runs them against MariaDB 11.4, MariaDB 12.3 and MySQL 8.4.
 
 `npm run test:e2e` runs the Playwright browser tests against the production build (`npm run build` first), seeding the fixtures into a `surfstats_e2e` database and serving on port 3100; `E2E_DB_HOST`, `E2E_DB_PORT`, `E2E_DB_USER`, `E2E_DB_PASSWORD` and `E2E_VALKEY_URL` point it at MariaDB and Valkey. They cover search, filters, tabs, sorting, retries, navigation and theme switching, axe accessibility checks and horizontal overflow at 320, 375 and 768 px, and screenshots of four pages in both themes. Screenshots depend on installed fonts, so they compare only in CI or with `E2E_SCREENSHOTS=1` inside the Playwright image; to update them after an intended visual change:
 
