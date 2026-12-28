@@ -43,7 +43,7 @@ interface RecordCounts {
 
 export interface MapRecord {
   steamid: string;
-  name: string;
+  name: string | null;
   runtimepro: number;
   date: string;
   rank: number;
@@ -53,7 +53,7 @@ export interface MapRecord {
 
 export interface BonusRecord {
   steamid: string;
-  name: string;
+  name: string | null;
   zonegroup: number;
   runtime: number;
   date: string;
@@ -64,7 +64,7 @@ export interface BonusRecord {
 
 export interface StageRecord {
   steamid: string;
-  name: string;
+  name: string | null;
   stage: number;
   runtime: number;
   date: string;

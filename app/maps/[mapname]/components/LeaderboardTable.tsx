@@ -18,7 +18,7 @@ export interface LeaderboardRow {
   key: string;
   rank: number;
   steamid: string;
-  name: string;
+  name: string | null;
   time: number;
   wr_time: number | null;
   startspeed: number;

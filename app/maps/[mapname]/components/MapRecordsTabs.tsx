@@ -13,6 +13,7 @@ import {
   isStagedMap,
   type SortDirection,
 } from '@/lib/utils';
+import { validatePlayerName } from '@/lib/validators';
 import { useRecordSearch } from '@/hooks/useRecordSearch';
 import { useRecordsPage } from '@/hooks/useRecordsPage';
 import { useTabs } from '@/hooks/useTabs';
@@ -41,7 +42,7 @@ const MAX_STAGE_RECORDS = 100;
 const MAX_STAGE_PAGES = Math.ceil(MAX_STAGE_RECORDS / ITEMS_PER_PAGE);
 
 interface SortableRecord {
-  name: string;
+  name: string | null;
   rank: number;
   date: string;
   startspeed: number;
@@ -56,7 +57,7 @@ function compareRecords<T extends SortableRecord>(
   return (a: T, b: T): number => {
     switch (field) {
       case 'player':
-        return a.name.localeCompare(b.name);
+        return validatePlayerName(a.name).localeCompare(validatePlayerName(b.name)); // as displayed
       case 'time':
         return time(a) - time(b);
       case 'speed':

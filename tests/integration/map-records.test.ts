@@ -77,7 +77,7 @@ describe('bonus leaderboards', () => {
 
   it('searches within one bonus', async () => {
     const { records: found } = await records.searchBonusRecordsFromCache(MAP, 1, 'surfer');
-    expect(found.every((r) => r.zonegroup === 1 && r.name.includes('surfer'))).toBe(true);
+    expect(found.every((r) => r.zonegroup === 1 && r.name?.includes('surfer'))).toBe(true);
     expect(found.length).toBeGreaterThan(0);
   });
 });

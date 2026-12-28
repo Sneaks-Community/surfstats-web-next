@@ -251,6 +251,26 @@ test.describe('map leaderboard', () => {
     await expect(rows(page).nth(0)).toContainText('player10');
   });
 
+  // 'Unknown' stands for a missing name, and sorts as the word the table shows.
+  for (const [board, query, names] of [
+    ['a stage', 'tab=stages', ['player01', 'player02', 'player03', 'surfer00', 'Unknown']],
+    ['a map search', 'q=1003', ['player30', 'player31', 'player32', 'player34', 'Unknown']],
+    ['a bonus search', 'tab=bonus&bonus=2&bq=1001', ['player10', 'player12', 'player13', 'player15', 'surfer14', 'Unknown']],
+  ] as const) {
+    test(`sorts ${board} by player with an unnamed player in it`, async ({ page }) => {
+      await page.goto(`/maps/surf_fixture?${query}`);
+      await page.getByRole('tab', { name: 'Times' }).click();
+      const shownNames = rows(page).locator('td:nth-child(2)');
+      await expect(shownNames).toHaveCount(names.length);
+
+      const player = page.getByRole('columnheader', { name: 'Player' }).getByRole('button');
+      await player.click();
+      await expect(shownNames).toHaveText([...names]);
+      await player.click();
+      await expect(shownNames).toHaveText([...names].reverse());
+    });
+  }
+
   test('never says a stage is empty before its times arrive', async ({ page }) => {
     await page.goto('/maps/surf_fixture?tab=stages');
     // Records the message even if it shows for a single frame.

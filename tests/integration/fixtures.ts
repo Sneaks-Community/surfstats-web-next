@@ -101,13 +101,13 @@ export const OTHER_MAP_RUNS: Run[] = [
   { steamid: steamid(2), name: PLAYERS[2].name, time: 32, startspeed: 250, date: at(2) },
 ];
 
-// Bonus 1 has 8 runs, bonus 2 has 6 with a tied time (the earlier date wins).
+// Bonus 1 has 8 runs, bonus 2 has 6 with a tied time (the earlier date wins) and one missing name.
 export const BONUS_RUNS: Array<Run & { zonegroup: number }> = [
   ...Array.from({ length: 8 }, (_, i) => ({
     steamid: steamid(i), name: PLAYERS[i].name, time: 20 + i, startspeed: 280, date: at(i), zonegroup: 1,
   })),
   ...Array.from({ length: 6 }, (_, i) => ({
-    steamid: steamid(i + 10), name: PLAYERS[i + 10].name, time: i === 2 || i === 3 ? 15 : 12 + i,
+    steamid: steamid(i + 10), name: i === 1 ? null : PLAYERS[i + 10].name, time: i === 2 || i === 3 ? 15 : 12 + i,
     startspeed: 280, date: at(i === 2 ? 50 : i), zonegroup: 2,
   })),
 ];
