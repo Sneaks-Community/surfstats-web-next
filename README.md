@@ -69,7 +69,7 @@ GRANT SELECT ON player_analytics_surf.* TO 'surfstats_web'@'APP_HOST'; -- only w
 
 ### Player Analytics database (optional)
 
-Powers play-time and activity displays. Requires [the PlayerAnalytics fork](https://github.com/sneak-it/PlayerAnalytics).
+Powers play-time and activity displays. Requires [the PlayerAnalytics fork](https://github.com/sneak-it/PlayerAnalytics/tree/accountid).
 
 On a stock PlayerAnalytics database, run [`sql/player_analytics_setup.sql`](sql/player_analytics_setup.sql) once against it:
 
