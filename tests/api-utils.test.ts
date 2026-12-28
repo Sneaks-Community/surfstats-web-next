@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 const logger = { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() };
 vi.mock('../lib/logger', () => ({ default: logger }));
 
-const { parsePageParams, apiError, resolveMapnameParam, resolveSteamIdParam } = await import('../lib/api-utils');
+const { parsePageParam, apiError, resolveMapnameParam, resolveSteamIdParam } = await import('../lib/api-utils');
 const { DbBusyError, DbDeadlineError, CacheUnavailableError } = await import('../lib/errors');
 
 const params = (qs: string) => new URLSearchParams(qs);
@@ -14,18 +14,10 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('parsePageParams', () => {
-  it('snaps pageSize to the two sizes the UI requests', () => {
-    expect(parsePageParams(params('pageSize=1')).pageSize).toBe(20);
-    expect(parsePageParams(params('pageSize=7')).pageSize).toBe(20);
-    expect(parsePageParams(params('pageSize=21')).pageSize).toBe(100);
-    expect(parsePageParams(params('pageSize=999')).pageSize).toBe(100);
-    expect(parsePageParams(params('')).pageSize).toBe(100);
-  });
-
+describe('parsePageParam', () => {
   it('clamps page to MAX_PAGE', () => {
-    expect(parsePageParams(params('page=99999999')).page).toBe(10000);
-    expect(parsePageParams(params('page=0')).page).toBe(1);
+    expect(parsePageParam(params('page=99999999'))).toBe(10000);
+    expect(parsePageParam(params('page=0'))).toBe(1);
   });
 });
 

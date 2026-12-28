@@ -176,14 +176,14 @@ export default function MapRecordsTabs({
     sortField === 'rank' && sortDirection === 'asc' ? '' : `&sort=${sortField}&dir=${sortDirection}`;
   const mapRecords = useRecordsPage<MapRecord>(
     activeTab === 'map' && !mapSearch.active
-      ? `/api/maps/${mapname}/records?page=${leaderboardPage}&pageSize=${ITEMS_PER_PAGE}${sortParams}`
+      ? `/api/maps/${mapname}/records?page=${leaderboardPage}${sortParams}`
       : null,
     'records',
     'MapRecordsTabs'
   );
   const bonusRecords = useRecordsPage<BonusRecord>(
     activeTab === 'bonus' && numBonuses > 0 && !bonusSearch.active
-      ? `/api/maps/${mapname}/bonuses?bonus=${selectedBonus}&page=${bonusPage}&pageSize=${ITEMS_PER_PAGE}${sortParams}`
+      ? `/api/maps/${mapname}/bonuses?bonus=${selectedBonus}&page=${bonusPage}${sortParams}`
       : null,
     'bonuses',
     'MapRecordsTabs bonus'

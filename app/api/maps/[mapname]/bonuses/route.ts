@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { validateRecordSort, validateSearchQuery } from '@/lib/validators';
-import { resolveMapnameParam, parsePageParams, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
-import { MIN_SEARCH_LENGTH, parseIntParam } from '@/lib/utils';
+import { resolveMapnameParam, parsePageParam, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
+import { ITEMS_PER_PAGE, MIN_SEARCH_LENGTH, parseIntParam } from '@/lib/utils';
 import { getBonusRecordsFromCache, searchBonusRecordsFromCache, getRecordCountsFromCache } from '@/lib/map-records-cache';
 import { getBonusGroupsByMapFromCache } from '@/lib/registry-cache';
 
@@ -37,7 +37,8 @@ export async function GET(
       });
     }
 
-    const { page, pageSize } = parsePageParams(searchParams);
+    const page = parsePageParam(searchParams);
+    const pageSize = ITEMS_PER_PAGE;
 
     if (!bonusExists) {
       return NextResponse.json({

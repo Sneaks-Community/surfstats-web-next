@@ -35,19 +35,26 @@ describe('bonus records route', () => {
   // 250 records / 20 per page = 13 pages, so an absurd page must not mint a
   // key (and an OFFSET) beyond the real end of the leaderboard.
   it('clamps page to the real page count', async () => {
-    await call('bonus=1&page=10000&pageSize=20');
+    await call('bonus=1&page=10000');
 
     expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 13, 20, { sort: 'rank', dir: 'asc' });
   });
 
   it('leaves a real page alone', async () => {
-    await call('bonus=1&page=3&pageSize=20');
+    await call('bonus=1&page=3');
 
     expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 3, 20, { sort: 'rank', dir: 'asc' });
   });
 
+  it('serves 20 rows whatever page size the caller asks for', async () => {
+    await call('bonus=1&page=1&pageSize=100');
+    await call('bonus=1&page=1');
+
+    expect(getBonusRecordsFromCache.mock.calls.map((args) => args[3])).toEqual([20, 20]);
+  });
+
   it('passes a validated sort through', async () => {
-    await call('bonus=1&page=2&pageSize=20&sort=speed&dir=desc');
+    await call('bonus=1&page=2&sort=speed&dir=desc');
 
     expect(getBonusRecordsFromCache).toHaveBeenCalledWith('surf_test', 1, 2, 20, { sort: 'speed', dir: 'desc' });
   });

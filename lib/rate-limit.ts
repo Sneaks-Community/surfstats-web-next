@@ -7,62 +7,65 @@ import { getErrorMessage } from './errors';
 import { getClientIp, rateLimitKey } from './client-ip';
 import { getEnv } from './env';
 
-// Fixed-window per-IP limiter in Valkey. Cache keys embed user input (page, q, pageSize), so
-// varying them forces uncached full-table scans that exhaust the MySQL pool; the cap bounds that.
-// Pages count too (same queries), each scope on its own budget. With Valkey down, an in-process
-// fallback keeps the same budget per instance (multiplied by instance count, never synced back).
+// Fixed-window per-IP limiter in Valkey. Cache keys embed user input (page, q), so varying them
+// forces uncached full-table scans that exhaust the MySQL pool; the short budgets bound that, and the
+// daily ones bound how much of the database one address can copy. With Valkey down, an in-process
+// fallback keeps the same budgets per instance (multiplied by instance count, never synced back).
 
 const env = getEnv();
-const WINDOW_SECONDS = env.RATE_LIMIT_WINDOW_SECONDS;
-const MAX_REQUESTS = env.RATE_LIMIT_MAX;
-// More generous than the API's: one page view fans out into several API calls.
-const PAGE_MAX_REQUESTS = env.RATE_LIMIT_PAGE_MAX;
-// RSC requests (`sec-fetch-dest: empty`) get their own, larger budget. Link prefetch is off
-// (components/Link.tsx), so these are mostly client navigations; Next strips flight headers before
-// the proxy, so a prefetch can't be told apart, and a forged header would count here too.
-const PREFETCH_MAX_REQUESTS = env.RATE_LIMIT_PREFETCH_MAX;
-// Optional penalty: seconds an IP stays blocked from the moment it blows a budget, replacing
-// (not extending) the window reset. 0 (default) disables it.
-const BLOCK_SECONDS = env.RATE_LIMIT_BLOCK_SECONDS;
+const DAY_SECONDS = 86_400;
 
-/** Which budget a request counts against; each scope has its own counter. */
+/** Which kind of request this is; each has its own short budget. */
 export type RateLimitScope = 'api' | 'page' | 'prefetch';
 
-const MAX_BY_SCOPE: Record<RateLimitScope, number> = {
-  api: MAX_REQUESTS,
-  page: PAGE_MAX_REQUESTS,
-  prefetch: PREFETCH_MAX_REQUESTS,
-};
+interface Budget {
+  /** Key segment, also names the budget in log lines. */
+  name: string;
+  limit: number;
+  windowSeconds: number;
+  /** Seconds an IP stays blocked from the moment it blows the budget, replacing (not extending) the
+   * window reset; 0 disables it. */
+  blockSeconds: number;
+  limiter: RateLimiterRedis;
+}
 
-function buildLimiter(scope: RateLimitScope): RateLimiterRedis {
-  const points = MAX_BY_SCOPE[scope];
-  return new RateLimiterRedis({
+function createBudget(name: string, limit: number, windowSeconds: number, blockSeconds: number): Budget {
+  // Keys: `surfstats:ratelimit:<name>:<ip>` (IPv6 by /64), under the app-wide prefix.
+  const keyPrefix = `surfstats:ratelimit:${name}`;
+  const limiter = new RateLimiterRedis({
     storeClient: client,
     useRedisPackage: true,
-    // Keys: `surfstats:ratelimit:<scope>:<ip>` (IPv6 by /64), under the app-wide prefix.
-    keyPrefix: `surfstats:ratelimit:${scope}`,
-    points,
-    duration: WINDOW_SECONDS,
-    blockDuration: BLOCK_SECONDS,
+    keyPrefix,
+    points: limit,
+    duration: windowSeconds,
+    blockDuration: blockSeconds,
     // Reject over-budget IPs in-process, sparing Valkey a round trip per flood request. Unset,
     // the block lasts the key's real TTL (accurate `Retry-After`); with a penalty both durations
     // must be it, or the library never applies the store-side block.
-    inMemoryBlockOnConsumed: points + 1,
-    inMemoryBlockDuration: BLOCK_SECONDS || undefined,
+    inMemoryBlockOnConsumed: limit + 1,
+    inMemoryBlockDuration: blockSeconds || undefined,
     // Throw instead of queueing behind a reconnect, handing off to the insurance limiter.
     rejectIfRedisNotReady: true,
-    insuranceLimiter: new RateLimiterMemory({
-      keyPrefix: `surfstats:ratelimit:${scope}`,
-      points,
-      duration: WINDOW_SECONDS,
-    }),
+    insuranceLimiter: new RateLimiterMemory({ keyPrefix, points: limit, duration: windowSeconds }),
   });
+  return { name, limit, windowSeconds, blockSeconds, limiter };
 }
 
-const limiters: Record<RateLimitScope, RateLimiterRedis> = {
-  api: buildLimiter('api'),
-  page: buildLimiter('page'),
-  prefetch: buildLimiter('prefetch'),
+const short = (name: RateLimitScope, limit: number) =>
+  createBudget(name, limit, env.RATE_LIMIT_WINDOW_SECONDS, env.RATE_LIMIT_BLOCK_SECONDS);
+
+const dailyApi = createBudget('daily:api', env.RATE_LIMIT_DAILY_MAX, DAY_SECONDS, 0);
+// One budget for both page scopes: the client-settable `Sec-Fetch-Dest` picks between them.
+const dailyPage = createBudget('daily:page', env.RATE_LIMIT_PAGE_DAILY_MAX, DAY_SECONDS, 0);
+
+// Short budget first, so a request it refuses doesn't spend the daily one. RSC requests
+// (`sec-fetch-dest: empty`) get the largest short budget: Link prefetch is off (components/Link.tsx), so
+// these are mostly client navigations; Next strips flight headers before the proxy, so a prefetch can't
+// be told apart, and a forged header would count here too.
+const BUDGETS: Record<RateLimitScope, [Budget, Budget]> = {
+  api: [short('api', env.RATE_LIMIT_MAX), dailyApi],
+  page: [short('page', env.RATE_LIMIT_PAGE_MAX), dailyPage],
+  prefetch: [short('prefetch', env.RATE_LIMIT_PREFETCH_MAX), dailyPage],
 };
 
 export interface RateLimitResult {
@@ -79,25 +82,38 @@ function toResetSeconds(msBeforeNext: number): number {
 }
 
 /**
- * Charges one point to the caller's `scope` budget. Logs the tripping request at `warn` once per
- * IP per window; at `debug`, the budget's last quarter and each blocked retry (no count: blocks
- * are served in-process).
+ * Charges one point to the caller's short and daily budgets for `scope`; the result describes the
+ * short one unless the daily one refuses.
  */
 export async function checkRateLimit(
   request: NextRequest,
   scope: RateLimitScope
 ): Promise<RateLimitResult> {
+  const [shortBudget, dailyBudget] = BUDGETS[scope];
+  const result = await spend(request, shortBudget);
+  if (!result.allowed) return result;
+  const daily = await spend(request, dailyBudget);
+  return daily.allowed ? result : daily;
+}
+
+/**
+ * Charges one point. Logs the tripping request at `warn` once per IP per window; at `debug`, the
+ * budget's last quarter and each blocked retry (no count: blocks are served in-process).
+ */
+async function spend(
+  request: NextRequest,
+  { name, limit, windowSeconds, blockSeconds, limiter }: Budget
+): Promise<RateLimitResult> {
   // An unidentifiable caller shares one bucket rather than escaping the limit.
   const ip = getClientIp(request) || 'unknown';
-  const limit = MAX_BY_SCOPE[scope];
   const path = request.nextUrl.pathname;
 
   try {
-    const res = await limiters[scope].consume(rateLimitKey(ip));
+    const res = await limiter.consume(rateLimitKey(ip));
     // Log the last quarter so the trace shows what spent the budget.
     if (res.remainingPoints < limit / 4) {
       logger.debug(
-        `[RateLimit] ${ip} down to ${res.remainingPoints}/${limit} ${scope} points: ${path}`
+        `[RateLimit] ${ip} down to ${res.remainingPoints}/${limit} ${name} points: ${path}`
       );
     }
     return {
@@ -113,7 +129,7 @@ export async function checkRateLimit(
       logger.warn(
         `[RateLimit] Check failed, allowing request: ${getErrorMessage(err)}`
       );
-      return { allowed: true, limit, remaining: limit, resetSeconds: WINDOW_SECONDS };
+      return { allowed: true, limit, remaining: limit, resetSeconds: windowSeconds };
     }
 
     const resetSeconds = toResetSeconds(err.msBeforeNext);
@@ -121,15 +137,15 @@ export async function checkRateLimit(
     if (err.consumedPoints > 0) {
       // Spend time and referer tell a runaway client (seconds, one referer) from heavy real
       // browsing (most of the window).
-      const spentMs = Math.max(0, WINDOW_SECONDS * 1000 - err.msBeforeNext);
+      const spentMs = Math.max(0, windowSeconds * 1000 - err.msBeforeNext);
 
       const referer = request.headers.get('referer') || 'none';
       logger.warn(
-        `[RateLimit] ${ip} exceeded the ${scope} budget (${limit}/${WINDOW_SECONDS}s) in ${spentMs}ms on ${path} (referer ${referer}), blocked for ${resetSeconds}s${BLOCK_SECONDS ? ' (penalty)' : ' (window reset)'}`
+        `[RateLimit] ${ip} exceeded the ${name} budget (${limit}/${windowSeconds}s) in ${spentMs}ms on ${path} (referer ${referer}), blocked for ${resetSeconds}s${blockSeconds ? ' (penalty)' : ' (window reset)'}`
       );
     } else {
       logger.debug(
-        `[RateLimit] ${ip} still blocked on ${scope} (${resetSeconds}s left): ${path}`
+        `[RateLimit] ${ip} still blocked on ${name} (${resetSeconds}s left): ${path}`
       );
     }
 

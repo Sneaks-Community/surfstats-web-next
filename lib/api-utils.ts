@@ -2,7 +2,7 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import logger from './logger';
 import { validateMapName, validateSteamId } from './validators';
-import { parseIntParam, ITEMS_PER_PAGE, RECORDS_PAGE_SIZE } from './utils';
+import { parseIntParam } from './utils';
 import { getErrorMessage, isTransientError } from './errors';
 
 /** Cache-Control for the map search endpoints. */
@@ -39,14 +39,10 @@ export function resolveSteamIdParam(raw: string): string | NextResponse {
 /** Absolute backstop on `page`; routes with a known row count clamp tighter. */
 export const MAX_PAGE = 10000;
 
-/** NaN, negative or oversized values fall back or clamp; `page` is capped at {@link MAX_PAGE}. */
-export function parsePageParams(searchParams: URLSearchParams): { page: number; pageSize: number } {
-  const page = parseIntParam(searchParams.get('page'), { max: MAX_PAGE });
-  const raw = parseIntParam(searchParams.get('pageSize'), { fallback: RECORDS_PAGE_SIZE });
-  // Snap to the UI's two sizes: others are cache-key churn, and `pageSize=1` would multiply the
-  // reachable page count by 100.
-  const pageSize = raw <= ITEMS_PER_PAGE ? ITEMS_PER_PAGE : RECORDS_PAGE_SIZE;
-  return { page, pageSize };
+/** NaN, negative or oversized values fall back or clamp, up to {@link MAX_PAGE}. The page size isn't a
+ * parameter, so a caller can't pull a leaderboard in bigger pages than the site shows. */
+export function parsePageParam(searchParams: URLSearchParams): number {
+  return parseIntParam(searchParams.get('page'), { max: MAX_PAGE });
 }
 
 /**

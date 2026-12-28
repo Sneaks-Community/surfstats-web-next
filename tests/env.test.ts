@@ -134,14 +134,13 @@ describe('getEnv', () => {
 
   // Defaults live here, not in a per-module `parseInt(...) || n`.
   it('fills in the defaults and parses what is set', async () => {
-    const env = await read({ RATE_LIMIT_MAX: '50', ALLOWED_ORIGINS: 'https://a.example, https://b.example' });
+    const env = await read({ RATE_LIMIT_MAX: '50' });
 
     expect(env.RATE_LIMIT_MAX).toBe(50);
     expect(env.RATE_LIMIT_PAGE_MAX).toBe(300);
     expect(env.DB_QUEUE_LIMIT).toBe(100);
     expect(env.VALKEY_TLS_REJECT_UNAUTHORIZED).toBe(true);
     expect(env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL).toBe(false);
-    expect(env.ALLOWED_ORIGINS).toEqual(['https://a.example', 'https://b.example']);
   });
 
   // One typo must not quietly reset every other var to its default too.

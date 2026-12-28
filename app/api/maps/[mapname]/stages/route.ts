@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { validateSearchQuery } from '@/lib/validators';
-import { resolveMapnameParam, parsePageParams, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
-import { MIN_SEARCH_LENGTH, parseIntParam } from '@/lib/utils';
+import { resolveMapnameParam, parsePageParam, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
+import { MIN_SEARCH_LENGTH, parseIntParam, RECORDS_PAGE_SIZE } from '@/lib/utils';
 import { getStageRecordsFromCache, searchStageRecordsFromCache } from '@/lib/map-records-cache';
 import { getStagesByMapFromCache } from '@/lib/registry-cache';
 
@@ -34,7 +34,8 @@ export async function GET(
       });
     }
 
-    const { page, pageSize } = parsePageParams(searchParams);
+    const page = parsePageParam(searchParams);
+    const pageSize = RECORDS_PAGE_SIZE;
 
     if (!stageExists) {
       return NextResponse.json({

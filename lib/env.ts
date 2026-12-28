@@ -47,6 +47,8 @@ const optionalSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_PAGE_MAX: z.coerce.number().int().positive().default(300),
   RATE_LIMIT_PREFETCH_MAX: z.coerce.number().int().positive().default(900),
+  RATE_LIMIT_DAILY_MAX: z.coerce.number().int().positive().default(2000),
+  RATE_LIMIT_PAGE_DAILY_MAX: z.coerce.number().int().positive().default(5000),
   // 0 means a blown budget clears when the window rolls over.
   RATE_LIMIT_BLOCK_SECONDS: z.coerce.number().int().nonnegative().default(0),
   DB_MAX_CONCURRENT_EXPENSIVE: z.coerce.number().int().positive().default(6),
@@ -66,11 +68,6 @@ const optionalSchema = z.object({
     .positive()
     .transform((ms) => Math.max(60_000, ms))
     .default(300_000),
-  // Comma-separated extra origins allowed to call the API (own origin always allowed).
-  ALLOWED_ORIGINS: z
-    .string()
-    .transform((list) => list.split(',').map((o) => o.trim()).filter(Boolean))
-    .default([]),
   // Valkey (lib/valkey.ts) is fail-closed, so a typo here is a site outage unless caught at boot.
   VALKEY_URL: z
     .url({ protocol: /^rediss?$/, error: 'VALKEY_URL must be a redis:// or rediss:// URL' })

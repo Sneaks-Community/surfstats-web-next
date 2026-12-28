@@ -69,12 +69,10 @@ export function formatTimeDiff(time: number, wrTime: number | null): string {
   return `+${formatTime(time - wrTime)}`;
 }
 
-/** Rows per page in the client-side record tables (map, bonus, stage, player). */
+/** Rows per page in the record tables (map, bonus, stage, player) and the map and bonus endpoints. */
 export const ITEMS_PER_PAGE = 20;
 
-/** Page size (and max) for the record/stage/bonus endpoints; keeps cache entries under 2MB.
- * The map page's first page, those routes and the client load-all loop must agree, and clients
- * can't import `server-only` `api-utils`, so it lives here and is re-exported there. */
+/** Page size of the stage endpoint: a stage's whole top 100, which the map page sorts and pages itself. */
 export const RECORDS_PAGE_SIZE = 100;
 
 /** Newest connections the activity heatmap considers. Lives here, not in the `server-only`

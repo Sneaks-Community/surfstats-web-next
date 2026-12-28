@@ -106,17 +106,20 @@ Analytics is opt-in: it is enabled only when `ANALYTICS_MYSQL_HOST` or `ANALYTIC
 | Env var | Required | Default | Description |
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Yes | | Canonical public base URL, e.g. `https://stats.example.com` (`http://localhost:3000` locally). Used by the `/api/*` origin guard and for absolute `robots.txt` / `sitemap.xml` / OpenGraph links. Not derived from request headers, which are client-settable. |
-| `ALLOWED_ORIGINS` | No | | Comma-separated extra origins allowed to call `/api/*`. The site's own origin is always allowed. |
 | `TRUSTED_CLIENT_IP_HEADER` | No | `x-forwarded-for` | Header your proxy sets with the client IP, used for rate-limit keys. Use `cf-connecting-ip` or `true-client-ip` behind a CDN. `x-real-ip` is the fallback when absent. Only name a header your proxy always overwrites. |
 | `RATE_LIMIT_MAX` | No | `120` | Max `/api/*` requests per window per IP. |
 | `RATE_LIMIT_PAGE_MAX` | No | `300` | Max page requests per window per IP, counted separately from the API budget. |
 | `RATE_LIMIT_PREFETCH_MAX` | No | `900` | Max router link prefetches per window per IP. This, not `RATE_LIMIT_PAGE_MAX`, is the effective per-IP ceiling on full page renders, since the scope comes from the client-settable `Sec-Fetch-Dest`. |
-| `RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Window length in seconds. |
-| `RATE_LIMIT_BLOCK_SECONDS` | No | `0` (disabled) | How long an over-budget IP stays blocked, timed from when it blew the budget and replacing that window's reset. Reported via `Retry-After`. |
+| `RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Window length in seconds for the three limits above. |
+| `RATE_LIMIT_DAILY_MAX` | No | `2000` | Max `/api/*` requests per IP in 24 hours, counted from its first one. Limits how much of the database one address can copy. |
+| `RATE_LIMIT_PAGE_DAILY_MAX` | No | `5000` | Max page requests per IP in 24 hours, client navigations included. Point uptime monitors at `/api/health`, which is never counted. |
+| `RATE_LIMIT_BLOCK_SECONDS` | No | `0` (disabled) | How long an IP over a per-window limit stays blocked, timed from when it blew the budget and replacing that window's reset. The daily limits ignore it. Reported via `Retry-After`. |
 
 `/api/health` is a public liveness probe that returns `{"status":"ok"}` and nothing else. It has no configuration. It deliberately does not check MySQL or Valkey: a failing Docker `HEALTHCHECK` restarts the web container, which cannot fix a database outage and would only flap while the app is otherwise serving its graceful "temporarily unavailable" page. Each dependency has its own healthcheck for that. Note that "healthy" means the process is answering, not that the cache has finished warming.
 
-Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate-limiter-flexible) against Valkey, keyed `surfstats:ratelimit:<scope>:<ip>`, with an IPv6 client counted by its /64 (one host usually holds the whole block). If Valkey is unreachable it falls back to an in-process counter with the same budget, so an outage degrades the limiter to per-instance accounting rather than dropping it.
+Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate-limiter-flexible) against Valkey, keyed `surfstats:ratelimit:<budget>:<ip>`, with an IPv6 client counted by its /64 (one host usually holds the whole block). If Valkey is unreachable it falls back to an in-process counter with the same budget, so an outage degrades the limiter to per-instance accounting rather than dropping it. The limits depend on `TRUSTED_CLIENT_IP_HEADER`: if it holds the address of your proxy or CDN instead of the visitor's, all visitors share one budget and the daily limits lock everyone out. The IP in a `[RateLimit]` log line shows which address is counted.
+
+`/api/*` answers only the site's own pages. That stops other websites and simple scripts, but it isn't access control: a script can send the same headers a browser does. The limits above slow such a script down per address; one that spreads its requests over many addresses needs bot protection in front of the app.
 
 ### Database load
 

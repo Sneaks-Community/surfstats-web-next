@@ -59,14 +59,18 @@ const setTime = (time: number, id: string, mapname = MAP) =>
   root.query('UPDATE ck_playertimes SET runtimepro = ?, date = NOW() WHERE steamid = ? AND mapname = ?', [time, id, mapname]);
 
 // Pages, orders and searches nobody has asked for yet, so their rows load after the change.
-const UNCACHED = ['page=2&pageSize=20', 'page=1&pageSize=20&sort=time&dir=desc', 'page=1&pageSize=20&sort=date&dir=asc', 'q=STEAM_'];
+const UNCACHED = ['page=2', 'page=1&sort=time&dir=desc', 'page=1&sort=date&dir=asc', 'q=STEAM_'];
+
+it('serves 20 runs per page whatever page size the caller asks for', async () => {
+  expect((await board('page=1&pageSize=100')).records).toHaveLength(20);
+});
 
 describe('map leaderboard after the record changes', () => {
   it.each([
     ['is beaten', 59, () => setTime(59, steamid(20))],
     ['is removed', 60.5, () => root.query('DELETE FROM ck_playertimes WHERE steamid = ? AND mapname = ?', [steamid(0), MAP])],
   ])('measures every newly loaded page against the new record when the old one %s', async (_case, record, change) => {
-    expect((await board('page=1&pageSize=20')).wr_time).toBe(60);
+    expect((await board('page=1')).wr_time).toBe(60);
     await change();
 
     for (const query of UNCACHED) {
@@ -79,11 +83,11 @@ describe('map leaderboard after the record changes', () => {
   });
 
   it('gives both holders of a tied record no gap', async () => {
-    await board('page=1&pageSize=20', OTHER_MAP);
+    await board('page=1', OTHER_MAP);
     await setTime(29, steamid(0), OTHER_MAP);
     await setTime(29, steamid(2), OTHER_MAP);
 
-    const { records } = await board('page=1&pageSize=20&sort=time&dir=asc', OTHER_MAP);
+    const { records } = await board('page=1&sort=time&dir=asc', OTHER_MAP);
     expect(records.map((r) => r.runtimepro - r.wr_time)).toEqual([0, 0, 1]);
   });
 });
@@ -101,7 +105,7 @@ describe('player profile after the record changes', () => {
   const onMap = <T extends { mapname: string }>(rows: T[]): T | undefined => rows.find((r) => r.mapname === MAP);
 
   it('shows the new holder no gap, and the player they beat a gap', async () => {
-    await board('page=1&pageSize=20'); // caches the map list with the old record
+    await board('page=1'); // caches the map list with the old record
     await setTime(59, steamid(20));
 
     expect(onMap(await getPlayerMapTimesFromCache(steamid(20)))).toMatchObject({ player_rank: 1, runtimepro: 59, wr_time: 59 });
@@ -109,7 +113,7 @@ describe('player profile after the record changes', () => {
   });
 
   it('puts the new holder at 100% of the record, and the player they beat below it', async () => {
-    await board('page=1&pageSize=20');
+    await board('page=1');
     await setTime(59, steamid(20));
 
     expect(onMap(await getPlayerWrPerformanceFromCache(steamid(20)))?.wrPercentage).toBe(100);

@@ -50,11 +50,18 @@ export function cacheUnavailableHtml(): string {
   );
 }
 
+// A daily budget resets hours away.
+function waitText(seconds: number): string {
+  const [count, unit] =
+    seconds < 120 ? [seconds, 'second'] : seconds < 7200 ? [Math.ceil(seconds / 60), 'minute'] : [Math.ceil(seconds / 3600), 'hour'];
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 /** 429 page for the page-route rate limit; `resetSeconds` is until the caller's window resets. */
 export function tooManyRequestsHtml(resetSeconds: number): string {
   return errorPageHtml(
     'Too many requests',
-    `You've made a lot of requests in a short time. Please wait about ${resetSeconds} second${resetSeconds === 1 ? '' : 's'} and try again.`,
+    `You've made a lot of requests. Please wait about ${waitText(resetSeconds)} and try again.`,
     { href: '/', label: 'Back to home' }
   );
 }
