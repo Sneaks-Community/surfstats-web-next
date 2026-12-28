@@ -19,7 +19,7 @@ A modern, fast, and responsive web interface for displaying player statistics, m
 * **Global Search:** Quickly find players by name or SteamID, search for specific maps.
 * **Steam Integration:** Fetches player avatars and profile links directly from the Steam API.
 * **Performance:** Intelligent caching with Valkey.
-* **Player Analytics:** Utilizes [a fork of Player Analytics](https://github.com/sneak-it/PlayerAnalytics) for **optional** play time display.
+* **Player Analytics:** Utilizes [a fork of Player Analytics](https://github.com/sneak-it/PlayerAnalytics/tree/accountid) for **optional** play time display.
 
 ## Requirements
 
