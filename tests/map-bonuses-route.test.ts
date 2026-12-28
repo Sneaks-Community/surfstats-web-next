@@ -9,7 +9,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('../lib/map-records-cache', () => ({
   getBonusRecordsFromCache: (...args: unknown[]) => getBonusRecordsFromCache(...args),
   searchBonusRecordsFromCache: (...args: unknown[]) => searchBonusRecordsFromCache(...args),
-  getRecordCountsAndWRFromCache: () => Promise.resolve({ counts: { bonusesTotal: 250 }, wr_time: null }),
+  getRecordCountsFromCache: () => Promise.resolve({ counts: { bonusesTotal: 250 } }),
 }));
 vi.mock('../lib/registry-cache', () => ({
   getBonusGroupsByMapFromCache: (...args: unknown[]) => getBonusGroupsByMapFromCache(...args),

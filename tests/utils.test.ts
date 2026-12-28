@@ -180,6 +180,7 @@ describe('wrDiff and formatTimeDiff', () => {
   it('renders the gap, and a dash for the record itself', () => {
     expect(formatTimeDiff(70, 60)).toBe('+0:10.000');
     expect(formatTimeDiff(60, 60)).toBe('-');
+    expect(formatTimeDiff(59, 60)).toBe('-'); // a new record beside an older cached one
     expect(formatTimeDiff(70, null)).toBe('-');
     expect(formatTimeDiff(100.99996, 41)).toBe('+1:00.000');
   });

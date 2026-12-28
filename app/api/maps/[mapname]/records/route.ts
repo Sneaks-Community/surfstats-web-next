@@ -4,7 +4,7 @@ import { validateRecordSort, validateSearchQuery } from '@/lib/validators';
 import { resolveMapnameParam, parsePageParams, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
 import { MIN_SEARCH_LENGTH } from '@/lib/utils';
 import {
-  getRecordCountsAndWRFromCache,
+  getRecordCountsFromCache,
   getLeaderboardRecordsFromCache,
   searchLeaderboardRecordsFromCache,
 } from '@/lib/map-records-cache';
@@ -44,11 +44,11 @@ export async function GET(
     }
 
     const { page, pageSize } = parsePageParams(searchParams);
-    const { counts, wr_time } = await getRecordCountsAndWRFromCache(validMapname);
+    const { counts } = await getRecordCountsFromCache(validMapname);
     // Clamp page to the real page count: bounds cache keys and OFFSET size.
     const totalPages = Math.max(1, Math.ceil(counts.leaderboardTotal / pageSize));
     const clampedPage = Math.min(page, totalPages);
-    const { records } = await getLeaderboardRecordsFromCache(validMapname, clampedPage, pageSize, wr_time, sort);
+    const { records, wr_time } = await getLeaderboardRecordsFromCache(validMapname, clampedPage, pageSize, sort);
 
     return NextResponse.json({
       records,

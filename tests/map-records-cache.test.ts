@@ -79,16 +79,16 @@ describe('sorted leaderboard pages', () => {
 
   // The rank is the run's place on the whole leaderboard, so it must be numbered before the page is sorted.
   it('ranks the whole map before applying the display order', async () => {
-    await getLeaderboardRecordsFromCache('surf_test', 2, 20, 50, { sort: 'date', dir: 'asc' });
+    await getLeaderboardRecordsFromCache('surf_test', 2, 20, { sort: 'date', dir: 'asc' });
 
     const [sql, params] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toMatch(/ROW_NUMBER\(\) OVER \(ORDER BY runtimepro ASC, date ASC, steamid ASC\)[\s\S]+ORDER BY date DESC, `rank`\s+LIMIT/);
-    expect(params).toEqual([50, 'surf_test', 20, 20]);
+    expect(params).toEqual(['surf_test', 'surf_test', 20, 20]);
   });
 
   it('keeps the rank-ascending key and gives every other order its own', async () => {
-    await getLeaderboardRecordsFromCache('surf_test', 1, 20, 50);
-    await getLeaderboardRecordsFromCache('surf_test', 1, 20, 50, { sort: 'speed', dir: 'desc' });
+    await getLeaderboardRecordsFromCache('surf_test', 1, 20);
+    await getLeaderboardRecordsFromCache('surf_test', 1, 20, { sort: 'speed', dir: 'desc' });
     await getBonusRecordsFromCache('surf_test', 2, 1, 20, { sort: 'player', dir: 'asc' });
 
     expect(cacheSet.mock.calls.map(([key]) => key)).toEqual([

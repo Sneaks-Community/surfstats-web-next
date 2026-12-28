@@ -62,9 +62,10 @@ export function wrDiff(time: number, wrTime: number | null): number {
   return wrTime ? time - wrTime : Infinity;
 }
 
-/** The WR gap rendered as `+M:SS.mmm`, or `-` for the WR itself and no-WR rows. */
+/** The WR gap rendered as `+M:SS.mmm`, or `-` for no-WR rows and the WR itself, including a run
+ * faster than a WR that was cached earlier. */
 export function formatTimeDiff(time: number, wrTime: number | null): string {
-  if (!wrTime || time === wrTime) return '-';
+  if (!wrTime || time <= wrTime) return '-';
   return `+${formatTime(time - wrTime)}`;
 }
 

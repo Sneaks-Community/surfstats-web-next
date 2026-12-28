@@ -12,6 +12,9 @@ const RECORDS_COUNTS_TTL = 300; // 5 minutes
 const STAGES_CACHE_TTL = 300; // 5 minutes
 const BONUSES_CACHE_TTL = 300; // 5 minutes
 
+// Each query reads the WR in the same statement as its rows. From a second query or cache entry it
+// could be older than a run it is compared with, and that run's gap would be negative.
+
 /** Display order over the ranked rows: a fixed string per accepted value, never request text.
  * Ties keep rank order in both directions. */
 export function recordsOrderBy(time: 'runtimepro' | 'runtime', { sort, dir }: RecordSort): string {
@@ -73,11 +76,6 @@ export interface StageRecord {
   startspeed: number;
 }
 
-interface CountsAndWr {
-  counts: RecordCounts;
-  wr_time: number | null;
-}
-
 interface LeaderboardResult {
   records: MapRecord[];
   wr_time: number | null;
@@ -107,23 +105,22 @@ interface BonusRecordsResult {
   };
 }
 
-/** One round trip: four scalar subqueries over the map's rows. */
-export async function getRecordCountsAndWRFromCache(mapname: string): Promise<CountsAndWr> {
-  return mapCachedFetch<CountsAndWr>({
+/** One round trip: three scalar subqueries over the map's rows. */
+export async function getRecordCountsFromCache(mapname: string): Promise<{ counts: RecordCounts }> {
+  return mapCachedFetch<{ counts: RecordCounts }>({
     mapname,
     keySuffix: 'counts',
     ttl: RECORDS_COUNTS_TTL,
-    empty: { counts: { leaderboardTotal: 0, bonusesTotal: 0, stagesTotal: 0 }, wr_time: null },
-    errorLabel: 'counts and WR',
+    empty: { counts: { leaderboardTotal: 0, bonusesTotal: 0, stagesTotal: 0 } },
+    errorLabel: 'record counts',
     expensive: true,
     fetch: async (validMapname) => {
       const [countsRows] = await pool.query<RowDataPacket[]>(`
         SELECT
           (SELECT COUNT(*) FROM ck_playertimes WHERE mapname = ?) as leaderboardTotal,
           (SELECT COUNT(*) FROM ck_bonus WHERE mapname = ?) as bonusesTotal,
-          (SELECT COUNT(*) FROM ck_stages WHERE \`map\` = ?) as stagesTotal,
-          (SELECT MIN(runtimepro) FROM ck_playertimes WHERE mapname = ?) as wr_time
-      `, [validMapname, validMapname, validMapname, validMapname]);
+          (SELECT COUNT(*) FROM ck_stages WHERE \`map\` = ?) as stagesTotal
+      `, [validMapname, validMapname, validMapname]);
 
       const counts: RecordCounts = {
         leaderboardTotal: countsRows[0]?.leaderboardTotal || 0,
@@ -131,7 +128,7 @@ export async function getRecordCountsAndWRFromCache(mapname: string): Promise<Co
         stagesTotal: countsRows[0]?.stagesTotal || 0,
       };
 
-      return { counts, wr_time: countsRows[0]?.wr_time || null };
+      return { counts };
     },
   });
 }
@@ -140,7 +137,6 @@ export async function getLeaderboardRecordsFromCache(
   mapname: string,
   page: number,
   pageSize: number,
-  wr_time: number | null = null,
   sort: RecordSort = DEFAULT_RECORD_SORT
 ): Promise<LeaderboardResult> {
   const offset = (page - 1) * pageSize;
@@ -153,28 +149,21 @@ export async function getLeaderboardRecordsFromCache(
     errorLabel: 'leaderboard records',
     expensive: true,
     fetch: async (validMapname) => {
-      let localWrTime = wr_time;
-      if (localWrTime === null) {
-        const [wrTimeRows] = await pool.query<RowDataPacket[]>(`
-          SELECT MIN(runtimepro) as wr_time FROM ck_playertimes WHERE mapname = ?
-        `, [validMapname]);
-        localWrTime = wrTimeRows[0]?.wr_time || null;
-      }
-
       // The window numbers every run on the map before ORDER BY and LIMIT, so any display order
       // shows the global rank; a derived table would cost ~40% more under concurrent load.
+      // The WR is a subquery because MIN() OVER () takes seconds on MariaDB past 10k runs.
       const [leaderboardRows] = await pool.query<Array<MapRecord & RowDataPacket>>(`
         SELECT
           steamid, name, runtimepro, date, startspeed,
           ROW_NUMBER() OVER (ORDER BY runtimepro ASC, date ASC, steamid ASC) as \`rank\`,
-          ? as wr_time
+          (SELECT MIN(runtimepro) FROM ck_playertimes WHERE mapname = ?) as wr_time
         FROM ck_playertimes
         WHERE mapname = ?
         ORDER BY ${recordsOrderBy('runtimepro', sort)}
         LIMIT ? OFFSET ?
-      `, [localWrTime, validMapname, pageSize, offset]);
+      `, [validMapname, validMapname, pageSize, offset]);
 
-      return { records: leaderboardRows, wr_time: localWrTime };
+      return { records: leaderboardRows, wr_time: leaderboardRows[0]?.wr_time ?? null };
     },
   });
 }
@@ -257,12 +246,12 @@ export async function getBonusRecordsFromCache(
         SELECT
           b.steamid, b.name, b.zonegroup, b.runtime, b.date, b.startspeed,
           ROW_NUMBER() OVER (ORDER BY b.runtime ASC, b.date ASC, b.steamid ASC) as \`rank\`,
-          (SELECT MIN(runtime) FROM ck_bonus WHERE mapname = b.mapname AND zonegroup = b.zonegroup) as wr_time
+          (SELECT MIN(runtime) FROM ck_bonus WHERE mapname = ? AND zonegroup = ?) as wr_time
         FROM ck_bonus b
         WHERE b.mapname = ? AND b.zonegroup = ?
         ORDER BY ${recordsOrderBy('runtime', sort)}
         LIMIT ? OFFSET ?
-      `, [validMapname, bonus, pageSize, offset]);
+      `, [validMapname, bonus, validMapname, bonus, pageSize, offset]);
 
       return {
         bonuses: bonusRows,
@@ -298,15 +287,10 @@ export async function searchLeaderboardRecordsFromCache(
     errorLabel: `search results (query "${query}")`,
     expensive: true,
     fetch: async (validMapname) => {
-      const [wrRows] = await pool.query<RowDataPacket[]>(
-        `SELECT MIN(runtimepro) as wr_time FROM ck_playertimes WHERE mapname = ?`,
-        [validMapname]
-      );
-      const wr_time: number | null = wrRows[0]?.wr_time ?? null;
-
       const rows = await searchRows<MapRecord & RowDataPacket>(
         `SELECT ranked.steamid, ranked.name, ranked.runtimepro, ranked.date, ranked.startspeed,
-                ranked.\`rank\`, ? AS wr_time
+                ranked.\`rank\`,
+                (SELECT MIN(runtimepro) FROM ck_playertimes WHERE mapname = ?) AS wr_time
          FROM (
            SELECT steamid, name, runtimepro, date, startspeed,
                   ROW_NUMBER() OVER (ORDER BY runtimepro ASC, date ASC, steamid ASC) AS \`rank\`
@@ -316,10 +300,10 @@ export async function searchLeaderboardRecordsFromCache(
          WHERE ranked.name LIKE ? OR ranked.steamid LIKE ?
          ORDER BY ranked.runtimepro ASC, ranked.date ASC, ranked.steamid ASC
          LIMIT ?`,
-        [wr_time, validMapname, likePattern, likePattern, SEARCH_MAX_RESULTS]
+        [validMapname, validMapname, likePattern, likePattern, SEARCH_MAX_RESULTS]
       );
 
-      return { records: rows, wr_time };
+      return { records: rows, wr_time: rows[0]?.wr_time ?? null };
     },
   });
 }
@@ -341,15 +325,10 @@ export async function searchStageRecordsFromCache(
     errorLabel: `stage ${stage} search results (query "${query}")`,
     expensive: true,
     fetch: async (validMapname) => {
-      const [wrRows] = await pool.query<RowDataPacket[]>(
-        `SELECT MIN(runtime) AS wr_time FROM ck_stages WHERE map = ? AND stage = ?`,
-        [validMapname, stage]
-      );
-      const wr_time: number | null = wrRows[0]?.wr_time ?? null;
-
       const rows = await searchRows<StageRecord & RowDataPacket>(
         `SELECT ranked.steamid, ranked.name, ranked.stage, ranked.runtime, ranked.date, ranked.startspeed,
-                ranked.\`rank\`, ? AS wr_time
+                ranked.\`rank\`,
+                (SELECT MIN(runtime) FROM ck_stages WHERE map = ? AND stage = ?) AS wr_time
          FROM (
            SELECT s.steamid, pr.name, s.stage, s.runtime, s.date, s.startspeed,
                   ROW_NUMBER() OVER (ORDER BY s.runtime ASC, s.date ASC, s.steamid ASC) AS \`rank\`
@@ -360,7 +339,7 @@ export async function searchStageRecordsFromCache(
          WHERE ranked.name LIKE ? OR ranked.steamid LIKE ?
          ORDER BY ranked.\`rank\` ASC
          LIMIT ?`,
-        [wr_time, validMapname, stage, likePattern, likePattern, SEARCH_MAX_RESULTS]
+        [validMapname, stage, validMapname, stage, likePattern, likePattern, SEARCH_MAX_RESULTS]
       );
 
       return { stages: rows };
@@ -388,7 +367,7 @@ export async function searchBonusRecordsFromCache(
       const rows = await searchRows<BonusRecord & RowDataPacket>(
         `SELECT ranked.steamid, ranked.name, ranked.zonegroup, ranked.runtime, ranked.date, ranked.startspeed,
                 ranked.\`rank\`,
-                (SELECT MIN(runtime) FROM ck_bonus WHERE mapname = ? AND zonegroup = ranked.zonegroup) AS wr_time
+                (SELECT MIN(runtime) FROM ck_bonus WHERE mapname = ? AND zonegroup = ?) AS wr_time
          FROM (
            SELECT b.steamid, b.name, b.zonegroup, b.runtime, b.date, b.startspeed,
                   ROW_NUMBER() OVER (ORDER BY b.runtime ASC, b.date ASC, b.steamid ASC) AS \`rank\`
@@ -398,7 +377,7 @@ export async function searchBonusRecordsFromCache(
          WHERE ranked.name LIKE ? OR ranked.steamid LIKE ?
          ORDER BY ranked.runtime ASC, ranked.date ASC, ranked.steamid ASC
          LIMIT ?`,
-        [validMapname, validMapname, bonus, likePattern, likePattern, SEARCH_MAX_RESULTS]
+        [validMapname, bonus, validMapname, bonus, likePattern, likePattern, SEARCH_MAX_RESULTS]
       );
 
       return { records: rows };

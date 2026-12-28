@@ -227,8 +227,13 @@ export async function getPlayerOverviewFromCache(steamid: string, { force }: Ref
   return overview;
 }
 
+/** A map's WR beside each of a player's runs, in one statement so it is never older than the run.
+ * Reads one index entry per map; MIN() would scan every run on it (~80x slower on MariaDB). */
+const MAP_WR_SQL = `(SELECT wr.runtimepro FROM ck_playertimes wr
+           WHERE wr.mapname = pt.mapname ORDER BY wr.runtimepro LIMIT 1) as wr_time`;
+
 /** Completion Percentile chart data, kept cheap for the always-visible Overview (and crawlers): no
- * rank subquery, and WR/tier come from map metadata, the same WR the map-times list uses. */
+ * rank subquery, and the tier comes from map metadata. */
 export async function getPlayerWrPerformanceFromCache(steamid: string, { force }: RefreshOptions = {}): Promise<PlayerWrPerformancePoint[]> {
   return playerCachedFetch<PlayerWrPerformancePoint[]>({
     steamid,
@@ -239,7 +244,7 @@ export async function getPlayerWrPerformanceFromCache(steamid: string, { force }
     force,
     fetch: async (validSteamId) => {
       const [rows] = await pool.query<RowDataPacket[]>(`
-        SELECT pt.mapname, pt.runtimepro, pt.date
+        SELECT pt.mapname, pt.runtimepro, pt.date, ${MAP_WR_SQL}
         FROM ck_playertimes pt
         WHERE pt.steamid = ?
         ORDER BY pt.mapname ASC
@@ -250,14 +255,13 @@ export async function getPlayerWrPerformanceFromCache(steamid: string, { force }
       const points: PlayerWrPerformancePoint[] = [];
       for (const row of rows) {
         const metadata = allMapMetadata.get(row.mapname);
-        const wrTime = metadata?.wr_time ?? null;
         const runtime = Number(row.runtimepro);
-        // Needs a WR and a positive run time.
-        if (wrTime == null || !(runtime > 0)) continue;
+        // Needs a listed map and a positive run time.
+        if (!metadata || !(runtime > 0)) continue;
         points.push({
           mapname: row.mapname,
-          wrPercentage: (wrTime / runtime) * 100,
-          tier: metadata?.tier ?? 1,
+          wrPercentage: (Number(row.wr_time) / runtime) * 100,
+          tier: metadata.tier,
           date: row.date,
         });
       }
@@ -268,7 +272,7 @@ export async function getPlayerWrPerformanceFromCache(steamid: string, { force }
 }
 
 /** Every completed map with the player's rank on it (correlated subqueries, so `expensive`); gated
- * behind the Times tab. Tier and WR come from map metadata, not a second full-table aggregate. */
+ * behind the Times tab. The tier comes from map metadata. */
 export async function getPlayerMapTimesFromCache(steamid: string): Promise<PlayerMapTime[]> {
   return playerCachedFetch<PlayerMapTime[]>({
     steamid,
@@ -291,7 +295,8 @@ export async function getPlayerMapTimesFromCache(steamid: string): Promise<Playe
           + (SELECT COUNT(*) FROM ck_playertimes pt2
              WHERE pt2.mapname = pt.mapname AND pt2.runtimepro = pt.runtimepro
                AND (pt2.date < pt.date OR (pt2.date = pt.date AND pt2.steamid < pt.steamid)))
-          + 1 as player_rank
+          + 1 as player_rank,
+          ${MAP_WR_SQL}
         FROM ck_playertimes pt
         WHERE pt.steamid = ?
         ORDER BY pt.mapname ASC
@@ -303,7 +308,6 @@ export async function getPlayerMapTimesFromCache(steamid: string): Promise<Playe
         const metadata = allMapMetadata.get(map.mapname);
         if (!metadata) continue;
         map.tier = metadata.tier;
-        map.wr_time = metadata.wr_time;
         tiered.push(map);
       }
 

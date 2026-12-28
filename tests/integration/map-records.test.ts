@@ -31,7 +31,7 @@ describe('map leaderboard', () => {
     ['date', 'asc'], ['date', 'desc'], ['rank', 'desc'],
   ] as const)('pages sorted by %s %s with every run once and global ranks', async (sort, dir) => {
     const pages = await Promise.all([1, 2, 3, 4].map((page) =>
-      records.getLeaderboardRecordsFromCache(MAP, page, 10, null, { sort, dir })));
+      records.getLeaderboardRecordsFromCache(MAP, page, 10, { sort, dir })));
     const rows = pages.flatMap((p) => p.records);
 
     expect(rows).toHaveLength(MAP_RUNS.length);
@@ -46,9 +46,8 @@ describe('map leaderboard', () => {
   });
 
   it('counts runs per board and filters by map', async () => {
-    const { counts, wr_time } = await records.getRecordCountsAndWRFromCache(MAP);
+    const { counts } = await records.getRecordCountsFromCache(MAP);
     expect(counts).toEqual({ leaderboardTotal: MAP_RUNS.length, bonusesTotal: BONUS_RUNS.length, stagesTotal: STAGE_RUNS.length });
-    expect(wr_time).toBe(expected[0].time);
     expect((await records.getLeaderboardRecordsFromCache('surf_other', 1, 10)).records).toHaveLength(OTHER_MAP_RUNS.length);
   });
 

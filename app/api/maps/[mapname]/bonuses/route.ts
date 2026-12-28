@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { validateRecordSort, validateSearchQuery } from '@/lib/validators';
 import { resolveMapnameParam, parsePageParams, apiError, SEARCH_CACHE_CONTROL, RECORDS_CACHE_CONTROL } from '@/lib/api-utils';
 import { MIN_SEARCH_LENGTH, parseIntParam } from '@/lib/utils';
-import { getBonusRecordsFromCache, searchBonusRecordsFromCache, getRecordCountsAndWRFromCache } from '@/lib/map-records-cache';
+import { getBonusRecordsFromCache, searchBonusRecordsFromCache, getRecordCountsFromCache } from '@/lib/map-records-cache';
 import { getBonusGroupsByMapFromCache } from '@/lib/registry-cache';
 
 export async function GET(
@@ -50,7 +50,7 @@ export async function GET(
 
     // Clamp like records/route.ts to bound cache keys and OFFSET. The count spans every bonus, so
     // it can over-estimate but never truncate; the records tab warms its key (no new query shape).
-    const { counts } = await getRecordCountsAndWRFromCache(validMapname);
+    const { counts } = await getRecordCountsFromCache(validMapname);
     const totalPages = Math.max(1, Math.ceil(counts.bonusesTotal / pageSize));
     const data = await getBonusRecordsFromCache(validMapname, bonus, Math.min(page, totalPages), pageSize, sort);
 
