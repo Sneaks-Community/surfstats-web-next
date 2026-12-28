@@ -89,3 +89,47 @@ describe('accessible accent and placeholder colors', () => {
     expect(vars(css, 'Light').primary).toBe('#065f46');
   });
 });
+
+// `.art-light` blends any map art or avatar into the page background with `mix-blend-mode: color`.
+describe('text over the page light', () => {
+  type Rgb = number[];
+  const parse = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const toHex = (c: Rgb) => `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
+  const mix = (a: Rgb, b: Rgb, t: number) => a.map((v, i) => v + (b[i] - v) * t);
+  const lum = ([r, g, b]: Rgb) => 0.3 * r + 0.59 * g + 0.11 * b;
+
+  /** The `color` blend: the art's hue and saturation at the base's brightness (W3C Compositing, SetLum). */
+  function colorBlend(art: Rgb, base: Rgb): Rgb {
+    const l = lum(base);
+    const c = art.map((v) => v + l - lum(art));
+    const [lo, hi] = [Math.min(...c), Math.max(...c)];
+    if (lo < 0) return c.map((v) => l + ((v - l) * l) / (l - lo));
+    if (hi > 1) return c.map((v) => l + ((v - l) * (1 - l)) / (hi - l));
+    return c;
+  }
+
+  it('reaches 4.5:1 for any picture color, family and background, in both themes', async () => {
+    const { ART_LIGHT_OPACITY, COLOR_FAMILIES, BACKGROUND_FAMILIES, contrastRatio } = await import('../lib/theme-config');
+    const steps = [0, 0.5, 1];
+    const pictureColors = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => [r, g, b])));
+    for (const family of COLOR_FAMILIES) {
+      for (const background of BACKGROUND_FAMILIES) {
+        const css = await styles({ THEME_PRIMARY: family, THEME_LIGHT_BACKGROUND: background, THEME_DARK_BACKGROUND: background });
+        for (const theme of ['Dark', 'Light'] as const) {
+          const v = vars(css, theme);
+          for (const base of [v.light, v.background].map(parse)) {
+            for (const art of pictureColors) {
+              const lit = mix(base, colorBlend(art, base), ART_LIGHT_OPACITY);
+              const label = `${family} on ${background}, ${theme}, picture ${toHex(art)}`;
+              for (const name of ['text', 'text-muted', 'text-placeholder', 'primary']) {
+                expect(contrastRatio(v[name], toHex(lit)), `${label}: ${name}`).toBeGreaterThanOrEqual(4.5);
+              }
+              // The current page number: accent text on its own 10% tint.
+              expect(contrastRatio(v.primary, toHex(mix(lit, parse(v.primary), 0.1))), `${label}: tint`).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+        }
+      }
+    }
+  });
+});

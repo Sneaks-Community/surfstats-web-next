@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { Map as MapIcon, Flag, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronDown, User, type LucideIcon } from 'lucide-react';
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
+import { PageLight } from '@/components/PageLight';
 import StatTile from '@/components/StatTile';
 import { decodePageParam, validateMapName, validatePlayerName } from '@/lib/validators';
 import { mapImageUrl, getMapImagesUrl, isStagedMap, formatTime, formatDate, getDisplayTz, relatedMaps, SITE_NAME } from '@/lib/utils';
@@ -16,9 +17,6 @@ import MapNameList from '@/components/MapNameList';
 import MapChartGrid from './components/charts/MapChartGrid';
 import { findMapNameIgnoringCase, getAllMapMetadataFromCache, getMapMetadataFromCache, type MapMetadata } from '@/lib/map-cache';
 import { getMapChartDataFromCache, getPercentileTimesFromCache } from '@/lib/map-stats-cache';
-
-// Opaque base under a tinted chip, so the blurred map art behind the header cannot drop its contrast.
-const OnSurface = ({ children }: { children: React.ReactNode }) => <span className="rounded-full bg-surface">{children}</span>;
 
 /** The map's WR as a record-book entry: the loudest figure on the page, then who set it and when. */
 function WorldRecord({ map }: { map: MapMetadata }) {
@@ -175,28 +173,17 @@ export default async function MapProfilePage({
     { label: 'Average', time: percentiles?.avgTime, icon: Clock },
   ];
 
-  const mapImagesUrl = getMapImagesUrl();
+  const imageUrl = mapImageUrl(getMapImagesUrl(), map.mapname);
 
   return (
     <div className="space-y-4">
-      <div className="bg-surface border border-border rounded-xl overflow-hidden relative">
-        <div className="absolute inset-0 z-0 opacity-60">
-          <MapImage
-            src={mapImageUrl(mapImagesUrl, map.mapname)}
-            alt=""
-            unoptimized
-            fill
-            className="object-cover blur-sm"
-            referrerPolicy="no-referrer"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/80 to-transparent" />
-        </div>
-        
-        <div className="relative z-10 p-4 sm:p-6 flex flex-col md:flex-row gap-3 items-center md:items-end">
+      <PageLight src={imageUrl} />
+      <div className="bg-surface border border-border rounded-xl overflow-hidden">
+        <div className="p-4 sm:p-6 flex flex-col md:flex-row gap-3 items-center md:items-end">
           <div className="relative h-48 w-full md:w-72 rounded-xl overflow-hidden border-4 border-border bg-surface-hover flex-shrink-0 shadow-2xl">
-            {/* Preloaded: the hero, and the blurred background shares its URL, so one early fetch serves both. */}
+            {/* Preloaded: the hero, and the page light shares its URL, so one early fetch serves both. */}
             <MapImage
-              src={mapImageUrl(mapImagesUrl, map.mapname)}
+              src={imageUrl}
               alt={map.mapname}
               unoptimized
               fill
@@ -209,24 +196,24 @@ export default async function MapProfilePage({
           <div className="flex-1 w-full min-w-0 flex flex-col lg:flex-row lg:items-end gap-4 lg:gap-6">
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-3 mb-3">
-                <OnSurface><TierBadge tier={map.tier} variant="full" className="rounded-full" /></OnSurface>
+                <TierBadge tier={map.tier} variant="full" className="rounded-full" />
                 {isStagedMap(map) ? (
-                  <OnSurface><span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                  <span className="px-3 py-1 bg-orange-500/20 text-orange-800 dark:text-orange-400 border border-orange-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                     <Layers className="h-3 w-3" /> {map.stages} Stages
-                  </span></OnSurface>
+                  </span>
                 ) : map.checkpoints > 0 ? (
-                  <OnSurface><span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                  <span className="px-3 py-1 bg-cyan-500/20 text-cyan-800 dark:text-cyan-400 border border-cyan-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                     <Flag className="h-3 w-3" /> {map.checkpoints} Checkpoints
-                  </span></OnSurface>
+                  </span>
                 ) : (
-                  <OnSurface><span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                  <span className="px-3 py-1 bg-blue-500/20 text-blue-800 dark:text-blue-400 border border-blue-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                     <MapIcon className="h-3 w-3" /> Linear
-                  </span></OnSurface>
+                  </span>
                 )}
                 {map.bonuses > 0 && (
-                  <OnSurface><span className="px-3 py-1 bg-purple-500/20 text-purple-800 dark:text-purple-400 border border-purple-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
+                  <span className="px-3 py-1 bg-purple-500/20 text-purple-800 dark:text-purple-400 border border-purple-500/30 rounded-full text-sm font-bold tracking-wider uppercase flex items-center gap-1">
                     <Target className="h-3 w-3" /> {map.bonuses} Bonus{map.bonuses !== 1 ? 'es' : ''}
-                  </span></OnSurface>
+                  </span>
                 )}
               </div>
               

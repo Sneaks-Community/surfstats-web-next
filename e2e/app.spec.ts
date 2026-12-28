@@ -343,3 +343,19 @@ test.describe('theme', () => {
     await expect(page.locator('html')).toHaveClass(/\blight\b/);
   });
 });
+
+test('the page light blends from a map\'s own picture into the newest record\'s', async ({ page }) => {
+  await page.unroute('**/*.jpg');
+  await page.route('**/*.jpg', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' }));
+  const light = page.locator('.page-light');
+  const picture = light.locator('img').first();
+
+  await page.goto('/maps/surf_other');
+  await expect(picture).toHaveAttribute('src', /\/surf_other\.jpg$/);
+
+  // The old light goes only after the new one has faded in over it.
+  await page.getByRole('navigation').getByRole('link', { name: 'Maps', exact: true }).click();
+  await expect(light).toHaveCount(2);
+  await expect(light).toHaveCount(1);
+  await expect(picture).toHaveAttribute('src', /\/surf_fixture\.jpg$/);
+});

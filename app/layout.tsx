@@ -1,13 +1,16 @@
 import type {Metadata} from 'next';
+import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import './globals.css';
 import { Navigation } from '@/components/navigation';
+import { PageLight, PageLightProvider } from '@/components/PageLight';
 import { ClientConfigProvider } from '@/lib/ClientConfigContext';
 import { ThemeProvider } from '@/lib/theme-context';
 import { generateThemeStyles } from '@/lib/theme-config';
 import { getSiteUrl } from '@/lib/site-url';
 import { getServerConfigs } from '@/lib/env';
-import { getMapImagesUrl, getDisplayTz, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/utils';
+import { getRecentRecordsFromCache } from '@/lib/dashboard-cache';
+import { getMapImagesUrl, getDisplayTz, mapImageUrl, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/utils';
 
 // No startup work here (a layout can evaluate more than once per process); see instrumentation.ts.
 
@@ -38,6 +41,12 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
     },
   };
+}
+
+/** The newest WR's map lights every page that has no picture of its own. */
+async function SiteLight() {
+  const record = await getRecentRecordsFromCache().then((records) => records.at(0), () => undefined);
+  return <PageLight from="site" src={record ? mapImageUrl(getMapImagesUrl(), record.map) : null} />;
 }
 
 export default async function RootLayout({children}: {children: React.ReactNode}) {
@@ -74,16 +83,21 @@ export default async function RootLayout({children}: {children: React.ReactNode}
           }}
         />
       </head>
-      <body className="bg-gradient-radial grid-pattern bg-background text-text min-h-screen flex flex-col antialiased" suppressHydrationWarning>
+      <body className="text-text min-h-screen flex flex-col antialiased" suppressHydrationWarning>
         <ThemeProvider>
           <ClientConfigProvider mapImagesUrl={mapImagesUrl} displayTz={displayTz}>
             <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-on-primary">
               Skip to content
             </a>
-            <Navigation siteName={SITE_NAME} showServers={getServerConfigs().length > 0} />
-            <main id="main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 glow-effect">
-              {children}
-            </main>
+            <PageLightProvider>
+              <Suspense fallback={null}>
+                <SiteLight />
+              </Suspense>
+              <Navigation siteName={SITE_NAME} showServers={getServerConfigs().length > 0} />
+              <main id="main" tabIndex={-1} className="focus:outline-none flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+                {children}
+              </main>
+            </PageLightProvider>
           <footer className="bg-background-secondary border-t border-border mt-auto relative">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 text-center text-text-muted text-sm">
               {process.env.NEXT_PUBLIC_MAIN_SITE_URL && (

@@ -176,6 +176,9 @@ function readableShade(palette: Record<string, string>, shades: number[], backgr
   return palette[shades.find((shade) => passes(palette[shade])) ?? shades[shades.length - 1]];
 }
 
+/** How strongly a picture tints the page light; tested with `--color-light` to keep AA for any picture. */
+export const ART_LIGHT_OPACITY = 0.6;
+
 /** White or `dark`, whichever reads better on a `bg-primary` fill. */
 const onFill = (fill: string, dark: string) =>
   contrastRatio('#ffffff', fill) >= contrastRatio(dark, fill) ? '#ffffff' : dark;
@@ -220,6 +223,8 @@ ${scaleVars('secondary', secondaryDark, readableShade(secondaryDark, darkShades,
   --color-background: ${bgDark[950]};
   --color-background-secondary: ${bgDark[900]};
   --color-background-tertiary: ${bgDark[800]};
+  --color-light: ${tint(bgDark[800], bgDark[950], 0.45)};
+  --color-light-gutter: ${bgDark[700]};
   
   --color-surface: ${bgDark[900]};
   --color-surface-hover: ${bgDark[800]};
@@ -245,6 +250,8 @@ ${scaleVars('secondary', secondaryLight, readableShade(secondaryLight, lightShad
   --color-background: ${bgLight[50]};
   --color-background-secondary: ${bgLight[100]};
   --color-background-tertiary: ${bgLight[200]};
+  --color-light: ${tint(bgLight[200], bgLight[50], 0.75)};
+  --color-light-gutter: ${bgLight[300]};
   
   --color-surface: ${bgLight[100]};
   --color-surface-hover: ${bgLight[200]};
@@ -263,6 +270,7 @@ ${scaleVars('secondary', secondaryLight, readableShade(secondaryLight, lightShad
    reload doesn't flash white before the external stylesheet  */
 html {
   background-color: var(--color-background);
+  --art-light-opacity: ${ART_LIGHT_OPACITY};
 }
 `;
 }

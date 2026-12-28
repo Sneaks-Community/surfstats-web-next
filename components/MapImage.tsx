@@ -6,7 +6,7 @@ import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 
 /** A map image that, if it fails, leaves a theme-colored placeholder in the same box; a new `src` retries. */
-export default function MapImage({ alt, ...props }: Omit<ImageProps, 'onError'>) {
+export default function MapImage({ alt, onError, ...props }: ImageProps) {
   const [failedSrc, setFailedSrc] = useState<ImageProps['src'] | null>(null);
 
   if (failedSrc === props.src) {
@@ -25,5 +25,14 @@ export default function MapImage({ alt, ...props }: Omit<ImageProps, 'onError'>)
     );
   }
 
-  return <Image alt={alt} onError={() => setFailedSrc(props.src)} {...props} />;
+  return (
+    <Image
+      alt={alt}
+      onError={(event) => {
+        setFailedSrc(props.src);
+        onError?.(event);
+      }}
+      {...props}
+    />
+  );
 }

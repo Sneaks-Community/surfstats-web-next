@@ -1,6 +1,8 @@
 import Link from '@/components/Link';
 import { getSteamProfileUrl, type SteamAvatarSet } from '@/lib/steam';
 import { Map as MapIcon, Star } from 'lucide-react';
+import ArtLight from '@/components/ArtLight';
+import { PageLight } from '@/components/PageLight';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import { formatDate, getDisplayTz } from '@/lib/utils';
 import { validatePlayerName } from '@/lib/validators';
@@ -85,6 +87,7 @@ export default function PlayerProfileContent({
 }: PlayerProfileContentProps) {
   const player = overview.player;
   const counts = overview.counts;
+  const avatarUrl = steamAvatars?.get(steamid)?.avatarfull;
   const hasPlaytime = playtimeData !== null && playtimeData.totalSeconds > 0;
   // Standing in the record book, set as type beside the name; the tiles below are volume.
   const standing = [
@@ -96,12 +99,15 @@ export default function PlayerProfileContent({
   // Above the Overview | Times tabs, so the player stays on screen on both.
   const profileHeader = (
     <div className="bg-surface border border-border rounded-xl overflow-hidden">
-      <div className="h-20 bg-gradient-to-r from-primary-200 dark:from-primary-900 to-background-secondary"></div>
+      {avatarUrl ? (
+        <ArtLight src={avatarUrl} className="relative h-20" />
+      ) : (
+        <div className="h-20 bg-gradient-to-r from-primary-200 dark:from-primary-900 to-background-secondary"></div>
+      )}
         <div className="px-4 sm:px-6 pb-4 relative">
           <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap gap-3 items-start sm:items-end -mt-8 sm:-mt-10 mb-4">
             {(() => {
               const profileUrl = getSteamProfileUrl(steamid);
-              const avatar = steamAvatars?.get(steamid);
               return profileUrl ? (
                 <a
                   href={profileUrl}
@@ -109,11 +115,11 @@ export default function PlayerProfileContent({
                   rel="noopener noreferrer"
                   className="relative h-16 w-16 sm:h-24 sm:w-24 rounded-xl overflow-hidden border-4 border-surface flex-shrink-0"
                 >
-                  <PlayerAvatar src={avatar?.avatarfull} name={validatePlayerName(player.name)} alt={player.name} className="h-full w-full text-2xl sm:text-4xl" />
+                  <PlayerAvatar src={avatarUrl} name={validatePlayerName(player.name)} alt={player.name} className="h-full w-full text-2xl sm:text-4xl" />
                 </a>
               ) : (
                 <div className="relative h-16 w-16 sm:h-24 sm:w-24 rounded-xl overflow-hidden border-4 border-surface bg-surface-hover flex-shrink-0">
-                  <PlayerAvatar src={avatar?.avatarfull} name={validatePlayerName(player.name)} alt={player.name} className="h-full w-full text-2xl sm:text-4xl" />
+                  <PlayerAvatar src={avatarUrl} name={validatePlayerName(player.name)} alt={player.name} className="h-full w-full text-2xl sm:text-4xl" />
                 </div>
               );
             })()}
@@ -248,6 +254,7 @@ export default function PlayerProfileContent({
 
   return (
     <div className="space-y-4">
+      {avatarUrl && <PageLight src={avatarUrl} />}
       {profileHeader}
       <PageTabs overview={overviewSection} times={timesSection} />
     </div>

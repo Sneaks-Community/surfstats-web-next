@@ -62,52 +62,57 @@ textarea {
   caret-color: var(--color-primary);
 }
 
-/* Subtle radial gradient for depth. */
-.bg-gradient-radial {
-  background: radial-gradient(
-    ellipse at center,
-    var(--color-background-secondary) 0%,
-    var(--color-background) 100%
-  );
+/* A picture's hue over a base that sets the brightness, so no picture can cost text its contrast
+   (tests/theme-config.test.ts sweeps every color through this blend). */
+.art-light {
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-light-gutter);
+  --art-blur: 20px;
 }
-
-/* Low-opacity grid texture. */
-.grid-pattern {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
+.art-light > * {
+  mix-blend-mode: color;
+  opacity: var(--art-light-opacity);
+  filter: blur(var(--art-blur)) saturate(1.2);
+  scale: 1.3;
 }
-
-/* Darker lines on light backgrounds, where the white ones vanish; half-strength border, so they stay faint. */
-.light .grid-pattern {
-  background-image:
-    linear-gradient(color-mix(in oklab, var(--color-border) 50%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklab, var(--color-border) 50%, transparent) 1px, transparent 1px);
-  background-size: 40px 40px;
+/* In dark mode, dark parts of the picture stay dark instead of turning gray, down to the page background. */
+.art-light > :last-child {
+  mix-blend-mode: multiply;
+  opacity: 1;
+  filter: blur(var(--art-blur)) brightness(3.5);
 }
-
-/* Subtle blurred glow in the primary theme color. */
-.glow-effect {
-  position: relative;
-}
-.glow-effect::before {
+.art-light::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    circle at top right,
-    var(--color-primary) 0%,
-    transparent 50%
-  );
-  opacity: 0.1;
-  z-index: -1;
-  filter: blur(40px);
+  background: var(--color-background);
+  mix-blend-mode: lighten;
+}
+.light .art-light > :last-child,
+.light .art-light::after {
+  display: none;
 }
 
-/* Lower opacity reads better on light backgrounds. */
-.light .glow-effect::before {
-  opacity: 0.06;
+/* Brighter in the empty side gutters than behind the 80rem column, where text sits on it. */
+.page-light {
+  --art-blur: 80px;
+  background:
+    linear-gradient(transparent 30%, var(--color-background)),
+    linear-gradient(
+      90deg,
+      var(--color-light-gutter),
+      var(--color-light) max(0px, calc(50% - 38rem)) calc(100% - max(0px, calc(50% - 38rem))),
+      var(--color-light-gutter)
+    );
+  opacity: 0;
+}
+.page-light[data-ready] {
+  opacity: 1;
+  animation: page-light-in 1200ms ease-in-out;
+}
+@keyframes page-light-in {
+  from { opacity: 0; }
 }
 
 @keyframes barber-pole {
