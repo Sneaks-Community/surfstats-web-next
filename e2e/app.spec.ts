@@ -132,6 +132,54 @@ test.describe('maps list', () => {
   });
 });
 
+// Fields used while the scripts are still loading, when React hears no events.
+test.describe('before hydration', () => {
+  /** Opens a page with its scripts held back; call the result to let them run. */
+  const openWithoutScripts = async (page: Page, path: string) => {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto(path, { waitUntil: 'commit' });
+    return release;
+  };
+
+  test('the maps filter applies text and a sort entered early', async ({ page }) => {
+    const release = await openWithoutScripts(page, '/maps');
+    await page.getByRole('textbox', { name: 'Search maps' }).fill('other');
+    await page.getByRole('combobox', { name: 'Sort maps' }).selectOption('tier');
+    release();
+
+    await expect(page).toHaveURL(/\/maps\?q=other&sort=tier$/);
+    await expect(page.locator('main a[href^="/maps/surf_"]')).toHaveCount(1);
+    await expect(page.getByRole('textbox', { name: 'Search maps' })).toHaveValue('other');
+  });
+
+  test('the header search shows results for text typed early', async ({ page }) => {
+    const release = await openWithoutScripts(page, '/');
+    await page.getByRole('combobox', { name: 'Search players or maps' }).fill('surf_fix');
+    release();
+
+    await expect(page.getByRole('option', { name: /surf_fixture/ })).toBeVisible();
+  });
+
+  test('the page jump works for a number typed early, with or without scripts', async ({ page }) => {
+    const release = await openWithoutScripts(page, '/players?q=player');
+    const jump = page.getByRole('spinbutton', { name: /Jump to page/ });
+    await jump.fill('2');
+    await jump.press('Enter'); // no scripts yet: the browser submits the form itself
+    await expect(page).toHaveURL(/\/players\?q=player&page=2$/);
+
+    await page.getByRole('spinbutton', { name: /Jump to page/ }).fill('3');
+    release();
+    await page.waitForFunction(() => Object.keys(document.querySelector('input[type=number]') ?? {}).some((k) => k.startsWith('__reactProps')));
+    await page.getByRole('button', { name: 'Go', exact: true }).click();
+    await expect(page).toHaveURL(/[?&]page=3\b/);
+  });
+});
+
 test.describe('map leaderboard', () => {
   const rows = (page: Page) => page.locator('[role="tabpanel"] tbody tr');
 

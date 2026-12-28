@@ -119,6 +119,15 @@ export function SearchDropdown() {
     };
   }, [debouncedQuery, performSearch]);
 
+  // Text typed before hydration fires no onChange, so read the field once; it opens the results
+  // only if the visitor is still in it. After the effect above, which closes on an empty query.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input?.value) return;
+    setQuery(input.value);
+    setIsOpen(document.activeElement === input);
+  }, []);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (

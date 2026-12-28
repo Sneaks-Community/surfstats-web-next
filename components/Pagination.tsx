@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback, useEffect } from 'react';
 import Link from '@/components/Link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
@@ -29,7 +29,6 @@ export default function Pagination({
   queryParams = {},
   onPageChange,
 }: PaginationProps) {
-  const [jumpPage, setJumpPage] = useState('');
   const { pageNumbers, hasPrevPage, hasNextPage, canGoToFirst, canGoToLast } = usePagination({
     currentPage,
     totalPages,
@@ -73,9 +72,11 @@ export default function Pagination({
     [nav]
   );
 
-  const handleJumpSubmit = useCallback((e: React.SyntheticEvent) => {
+  // Reads the field itself, not state, so a number typed before hydration counts.
+  const handleJumpSubmit = useCallback((e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const page = parseInt(jumpPage, 10);
+    const form = e.currentTarget;
+    const page = Number(new FormData(form).get('page'));
     if (page >= 1 && page <= totalPages) {
       if (navigationMode === 'client' && onPageChange) {
         handlePageChange(page);
@@ -91,9 +92,9 @@ export default function Pagination({
           router.push(url);
         }
       }
-      setJumpPage('');
+      form.reset();
     }
-  }, [jumpPage, totalPages, navigationMode, onPageChange, handlePageChange, router, searchParams, nav]);
+  }, [totalPages, navigationMode, onPageChange, handlePageChange, router, searchParams, nav]);
 
   const renderPageNumber = (page: number) => {
     const commonClasses = `min-w-[2.5rem] h-9 px-2 rounded-md border text-sm font-medium transition-colors flex items-center justify-center ${
@@ -232,14 +233,15 @@ export default function Pagination({
         )}
 
         {navigationMode === 'server' && (
-          <form onSubmit={handleJumpSubmit} className="flex items-center gap-2 ml-2">
+          // `action` and the hidden fields let the browser submit it before hydration.
+          <form action={baseUrl} onSubmit={handleJumpSubmit} className="flex items-center gap-2 ml-2">
+            {Object.entries(queryParams).map(([key, value]) => value && <input key={key} type="hidden" name={key} value={value} />)}
             <span className="text-sm text-text-muted hidden sm:inline">Go to</span>
             <input
               type="number"
+              name="page"
               min={1}
               max={totalPages}
-              value={jumpPage}
-              onChange={(e) => setJumpPage(e.target.value)}
               placeholder="#"
               aria-label={`Jump to page (1-${totalPages})`}
               className="w-16 h-9 px-2 text-center bg-background-secondary border border-border rounded-md text-sm text-text placeholder-text-placeholder focus:outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus"

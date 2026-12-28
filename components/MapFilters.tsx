@@ -69,6 +69,14 @@ function MapFiltersForm({
   const [bonuses, setBonuses] = useState(initialBonuses);
   const [selectedTiers, setSelectedTiers] = useState<number[]>(initialTiers);
   const [sort, setSort] = useState(initialSort);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const sortRef = useRef<HTMLSelectElement>(null);
+
+  // Text typed or a sort picked before hydration fires no onChange, so read both fields once.
+  useEffect(() => {
+    if (searchRef.current) setSearch(searchRef.current.value);
+    if (sortRef.current) setSort(sortRef.current.value as MapSort);
+  }, []);
 
   // The filters the URL holds because of this form; any other URL (Back, a nav link) reseeds it.
   const ownFilters = useRef(filterString(searchParams));
@@ -140,6 +148,7 @@ function MapFiltersForm({
             <Search className="h-4 w-4 text-text-placeholder" />
           </div>
           <input
+            ref={searchRef}
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -150,6 +159,7 @@ function MapFiltersForm({
         </div>
         <div className="flex gap-3">
           <select
+            ref={sortRef}
             value={sort}
             onChange={(e) => setSort(e.target.value as MapSort)}
             aria-label="Sort maps"
