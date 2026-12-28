@@ -21,13 +21,14 @@ export function PageLight({ src, from = 'page' }: { src: string | null; from?: k
   return null;
 }
 
-/** One picture's light; it stays invisible until the picture is ready, then fades in over the last one. */
-function Layer({ src, onCovered }: { src: string | null; onCovered: () => void }) {
+/** One picture's light; it stays invisible until the picture has loaded, then fades in over the last one. */
+function Layer({ src, onFailed, onCovered }: { src: string | null; onFailed: () => void; onCovered: () => void }) {
   const [ready, setReady] = useState(src === null);
   return (
     <ArtLight
       src={src}
-      onSettled={() => setReady(true)}
+      onPictureLoad={() => setReady(true)}
+      onPictureError={onFailed}
       onAnimationEnd={onCovered}
       data-ready={ready || undefined}
       className="page-light fixed inset-x-0 top-0 -z-10 h-lvh"
@@ -38,16 +39,24 @@ function Layer({ src, onCovered }: { src: string | null; onCovered: () => void }
 /** Draws the light behind every page and keeps it across navigation, so one page's light blends into the next. */
 export function PageLightProvider({ children }: { children: React.ReactNode }) {
   const [pictures, setPictures] = useState<Pictures>({});
+  const [failed, setFailed] = useState<Array<string | null>>([]);
   const [layers, setLayers] = useState<Array<{ id: number; src: string | null }>>([]);
 
   const top = layers.at(-1);
-  const src = pictures.page ?? pictures.site;
+  // A picture that failed counts as none, for the page and the site alike.
+  const usable = (picture: Pictures['page']) => (picture && failed.includes(picture) ? null : picture);
+  const src = usable(pictures.page) ?? usable(pictures.site);
   if (src !== undefined && (!top || top.src !== src)) setLayers([...layers, { id: (top?.id ?? 0) + 1, src }]);
 
   return (
     <SetPicturesContext value={setPictures}>
       {layers.map((layer) => (
-        <Layer key={layer.id} src={layer.src} onCovered={() => setLayers((all) => all.filter(({ id }) => id >= layer.id))} />
+        <Layer
+          key={layer.id}
+          src={layer.src}
+          onFailed={() => setFailed((all) => [...all, layer.src])}
+          onCovered={() => setLayers((all) => all.filter(({ id }) => id >= layer.id))}
+        />
       ))}
       {children}
     </SetPicturesContext>

@@ -17,7 +17,8 @@ export default defineConfig({
     viewport: { width: 1280, height: 900 },
     trace: 'retain-on-failure',
   },
-  expect: { toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.01 } },
+  // The default threshold (0.2) misses background changes; two runs in the same image match exactly.
+  expect: { toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.01, threshold: 0.02 } },
   webServer: {
     // Seeds, then serves the standalone build. The build copies .env into that output; it is
     // removed so local settings (theme, Steam key, servers) never reach the tests.

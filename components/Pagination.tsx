@@ -81,8 +81,7 @@ export default function Pagination({
       if (navigationMode === 'client' && onPageChange) {
         handlePageChange(page);
       } else {
-        const searchStr = searchParams.toString() || '';
-        const params = new URLSearchParams(searchStr);
+        const params = new URLSearchParams(searchParams.toString());
         params.set('page', page.toString());
         const url = `?${params.toString()}`;
         // Client-side, no full reload; via the provider when present so the skeleton shows at once.

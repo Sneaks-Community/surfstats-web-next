@@ -10,7 +10,7 @@ import {
   ProjectionScale,
   topojson,
 } from 'chartjs-chart-geo';
-import type { Feature, FeatureCollection } from 'geojson';
+import type { FeatureCollection } from 'geojson';
 import worldData from 'world-atlas/countries-110m.json';
 import ChartEmptyState from '@/components/ChartEmptyState';
 import { chartTooltip, useChartTheme } from '@/hooks/useChartTheme';
@@ -37,7 +37,7 @@ function cssVar(name: string, fallback: string): string {
 }
 
 // Ships as TopoJSON; converted to GeoJSON once.
-const worldFeatures: Feature[] = (
+const worldFeatures = (
   topojson.feature(
     worldData as unknown as Parameters<typeof topojson.feature>[0],
     (worldData as unknown as { objects: { countries: unknown } }).objects

@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 // The site's own origin. Never derived from Host / X-Forwarded-Host: those are
 // client-spoofable, so any caller could name itself as trusted.
-const CONFIGURED_ORIGIN: string | null = (() => {
+const CONFIGURED_ORIGIN = (() => {
   const url = process.env.NEXT_PUBLIC_SITE_URL;
   if (!url) return null;
   try {

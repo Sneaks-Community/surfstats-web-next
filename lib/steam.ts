@@ -7,9 +7,9 @@ interface SteamPlayer {
   steamid: string;
   personaname: string;
   profileurl: string;
-  avatar: string;
-  avatarmedium: string;
-  avatarfull: string;
+  avatar?: string;
+  avatarmedium?: string;
+  avatarfull?: string;
   personastate: number;
   communityvisibilitystate: number;
   profilestate: number;

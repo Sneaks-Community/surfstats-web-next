@@ -6,7 +6,7 @@ import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
 import TierBadge from '@/components/TierBadge';
 import { isSurfMap, mapImageUrl } from '@/lib/utils';
-import type { ServerStatus, Player } from '@/lib/server-status';
+import type { ServerStatus } from '@/lib/server-status';
 
 function formatTime(seconds?: number) {
   if (typeof seconds !== 'number' || isNaN(seconds)) return 'Unknown';
@@ -219,7 +219,7 @@ export default function ServerCard({
                 <span><PlayerCount server={server} /> players</span>
               </h3>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {players.map((player: Player, idx: number) => (
+                {players.map((player, idx) => (
                   <li key={idx} className="flex items-center justify-between bg-surface-hover/40 rounded p-2 border border-border/30">
                     <span className="text-sm text-text truncate pr-2 font-medium">
                       {player.name || 'Connecting...'}

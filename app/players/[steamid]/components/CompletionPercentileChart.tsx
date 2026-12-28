@@ -243,7 +243,7 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
         ...chartTooltip(chartTheme),
         callbacks: {
           title: (tooltipItems) => {
-            return tooltipItems[0].label || '';
+            return tooltipItems[0].label;
           },
           label: (context) => {
             const value = context.parsed.y as number;

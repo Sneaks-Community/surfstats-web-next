@@ -13,7 +13,7 @@ export async function withTimeout<T>(
   ms: number,
   message = 'Operation timed out'
 ): Promise<T> {
-  let timeoutId: NodeJS.Timeout | null = null;
+  let timeoutId: NodeJS.Timeout | undefined;
   
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
@@ -24,10 +24,7 @@ export async function withTimeout<T>(
   try {
     return await Promise.race([promise, timeoutPromise]);
   } finally {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (timeoutId != null) {
-      clearTimeout(timeoutId);
-    }
+    clearTimeout(timeoutId);
   }
 }
 

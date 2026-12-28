@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { createClient } from 'redis';
 import { test, expect } from './test';
 
 // Fixture facts these cases rely on (tests/integration/fixtures.ts): surfer00 tops every board,
@@ -473,4 +474,64 @@ test('the page light blends from a map\'s own picture into the newest record\'s'
   await expect(light).toHaveCount(2);
   await expect(light).toHaveCount(1);
   await expect(picture).toHaveAttribute('src', /\/surf_fixture\.jpg$/);
+});
+
+test.describe('a player with a Steam avatar', () => {
+  // The app has no Steam key here, so the avatar comes from its cache. No other test shows this player.
+  const PLAYER = 'STEAM_1:0:10050';
+  const AVATAR = 'https://avatars.example/player50.jpg';
+  const picture = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' };
+  const light = '.page-light[data-ready] img';
+
+  test.beforeAll(async () => {
+    const cache = createClient({ url: process.env.E2E_VALKEY_URL ?? 'redis://127.0.0.1:6379' });
+    await cache.connect();
+    await cache.set(`surfstats:steam:avatar:${PLAYER}`, JSON.stringify({ avatar: AVATAR, avatarmedium: AVATAR, avatarfull: AVATAR }), { expiration: { type: 'EX', value: 600 } });
+    await cache.close();
+  });
+
+  test('lights the page and the banner', async ({ page }) => {
+    await page.route(AVATAR, (route) => route.fulfill(picture));
+
+    await page.goto(`/players/${PLAYER}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('player50');
+    await expect(page.locator(light).first()).toHaveAttribute('src', AVATAR);
+    await expect(page.locator('main .art-light img').first()).toHaveAttribute('src', AVATAR);
+  });
+
+  test('gets the newest record\'s light when the avatar fails', async ({ page }) => {
+    await page.route(AVATAR, (route) => route.fulfill({ status: 404 }));
+    await page.unroute('**/*.jpg');
+    await page.route('**/surf_fixture.jpg', (route) => route.fulfill(picture));
+
+    await page.goto(`/players/${PLAYER}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('player50');
+    await expect(page.locator(light).first()).toHaveAttribute('src', /\/surf_fixture\.jpg$/);
+    await expect(page.locator('.page-light')).toHaveCount(1);
+  });
+});
+
+test.describe('the page light without the map\'s own picture', () => {
+  const light = '.page-light[data-ready]';
+
+  test('takes the newest record\'s', async ({ page }) => {
+    await page.unroute('**/*.jpg');
+    await page.route('**/*.jpg', (route) => route.request().url().endsWith('/surf_fixture.jpg')
+      ? route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>' })
+      : route.fulfill({ status: 404 }));
+
+    await page.goto('/maps/surf_other');
+    await expect(page.locator(light).locator('img').first()).toHaveAttribute('src', /\/surf_fixture\.jpg$/);
+    await expect(page.locator('.page-light')).toHaveCount(1);
+  });
+
+  // The newest record is on surf_fixture, so there both lights are the same missing picture.
+  for (const map of ['surf_other', 'surf_fixture']) {
+    test(`is neutral on ${map} when the newest record has none either`, async ({ page }) => {
+      await page.goto(`/maps/${map}`);
+      await expect(page.locator(light)).toHaveCount(1);
+      await expect(page.locator('.page-light')).toHaveCount(1);
+      await expect(page.locator('.page-light img')).toHaveCount(0);
+    });
+  }
 });

@@ -101,7 +101,7 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
         ...chartTooltip(chartTheme),
         callbacks: {
           title: (tooltipItems) => {
-            return tooltipItems[0].label || '';
+            return tooltipItems[0].label;
           },
           label: (context) => {
             const count = context.parsed.r;

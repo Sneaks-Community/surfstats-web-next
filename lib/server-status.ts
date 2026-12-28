@@ -71,7 +71,7 @@ export async function fetchServersFromGame(): Promise<ServerStatus[]> {
             maxplayers: state.maxplayers,
             ping: state.ping,
             playerList: state.players.map((p: GameDigPlayer) => ({
-              name: p.name || '',
+              name: p.name,
               time:
                 typeof p.time === 'number'
                   ? p.time

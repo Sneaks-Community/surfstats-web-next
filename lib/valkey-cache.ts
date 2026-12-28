@@ -59,7 +59,6 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
  * Value plus remaining TTL, for {@link cachedFetch}'s early refresh.
  * `ttlMs` follows PTTL: `-2` = missing, `-1` = no expiry. `failed`: the command errored, not a miss.
  */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T is the caller-supplied cached value shape, mirroring cacheGet<T>
 export async function cacheGetWithTtl<T>(
   key: string
 ): Promise<{ value: T | null; ttlMs: number; failed?: true }> {
