@@ -85,7 +85,6 @@ async function fetchPlayersInternal(
   logger.debug(`[PlayerCache] Fetching players list (page: ${page}, search: "${sanitizedSearch || 'none'}")`);
 
   const limit = ITEMS_PER_PAGE;
-  const offset = (page - 1) * limit;
   const result = (players: PlayerRank[], total: number): PlayersResult => {
     logger.debug(`[PlayerCache] Retrieved ${players.length} players (page ${page} of ${Math.ceil(total / limit)}, ${total} total)`);
     return { players, total, totalPages: Math.ceil(total / limit) };
@@ -98,7 +97,7 @@ async function fetchPlayersInternal(
         SELECT steamid FROM ck_playerrank WHERE points > 0
         ORDER BY points DESC, steamid DESC LIMIT ? OFFSET ?
       ), ${RANKS_CTE} ${PAGE_ROWS}`,
-      [limit, offset]
+      [limit, (page - 1) * limit]
     );
     return result(rows, await getPlayerCountFromCache());
   }
@@ -106,7 +105,9 @@ async function fetchPlayersInternal(
   const like = `%${sanitizedSearch}%`;
   const countRows = await searchRows(`SELECT COUNT(*) as total FROM ck_playerrank WHERE ${SEARCH_WHERE}`, [like, like]);
   const total = Number(countRows[0]?.total ?? 0);
-  if (offset >= total) return result([], total);
+  if (total === 0) return result([], 0);
+  // A page past the last match gets the last one: callers bound `page` by the whole list only.
+  const offset = (Math.min(page, Math.ceil(total / limit)) - 1) * limit;
 
   // Walking the index in rank order reads about ranked/total entries per match, so sparse matches
   // scan just the matches instead; the LIMIT keeps that subquery from being merged into a walk.

@@ -71,7 +71,7 @@ export default async function PlayersPage({
 
           {totalPages > 1 && (
             <Pagination
-              currentPage={page}
+              currentPage={Math.min(page, totalPages)} // a search has fewer pages, and serves its last
               totalPages={totalPages}
               baseUrl="/players"
               queryParams={q ? { q } : {}}

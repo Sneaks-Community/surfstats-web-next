@@ -31,6 +31,13 @@ interface RecordSearchOptions<T> {
   order?: (rows: T[]) => T[];
 }
 
+/** How the request to `url` ended: its rows, or the failure message. */
+interface Answer<T> {
+  url: string;
+  rows: T[];
+  failure?: string;
+}
+
 export interface RecordSearch<T> {
   query: string;
   /** Settled query, after the 400 ms debounce. */
@@ -58,79 +65,63 @@ export function useRecordSearch<T>({
   order,
 }: RecordSearchOptions<T>): RecordSearch<T> {
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<T[]>([]);
-  const [settledUrl, setSettledUrl] = useState<string | null>(null);
-  const [error, setError] = useState<LoadError | null>(null);
+  const [answer, setAnswer] = useState<Answer<T> | null>(null);
   const [page, setPage] = useState(1);
   const [retryToken, setRetryToken] = useState(0);
 
   const debouncedQuery = useDebounce(query, 400);
   const requestUrl = debouncedQuery.length >= MIN_SEARCH_LENGTH ? url(debouncedQuery) : null;
 
+  const active = query.length >= MIN_SEARCH_LENGTH;
   // Derived, not stored: typing "abcd" and deleting back to the loaded "abc" leaves the request
   // URL unchanged, so an eagerly set flag would never clear.
-  const isSearching =
-    query.length >= MIN_SEARCH_LENGTH && (query !== debouncedQuery || requestUrl !== settledUrl);
+  const isSearching = active && (query !== debouncedQuery || requestUrl !== answer?.url);
+  // An answer counts only for the search on screen, so clearing the box drops its rows and failure.
+  const current = active && !isSearching ? answer : null;
 
   useEffect(() => {
-    if (!requestUrl) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clearing stale results when the query drops below the threshold
-      setResults([]);
-      return;
-    }
+    if (!requestUrl) return;
 
     const controller = new AbortController();
-    setError(null);
     fetchJson<RecordSearchResponse<T>>(requestUrl, { signal: controller.signal })
       .then((data) => {
-        setResults(data[rowsKey] ?? []);
+        setAnswer({ url: requestUrl, rows: data[rowsKey] ?? [] });
         setPage(1);
-        setSettledUrl(requestUrl);
       })
       .catch((err: unknown) => {
         // An abort means a newer request is in flight; leave the spinner to it.
         if (!isAbortError(err)) {
           clientError(`[${label}] Search failed: ${getErrorMessage(err)}`);
-          setResults([]);
-          setError({
-            message: getErrorMessage(err),
-            // Clearing settledUrl puts the spinner back for the retry.
-            retry: () => {
-              setSettledUrl(null);
-              setRetryToken((t) => t + 1);
-            },
-          });
-          setSettledUrl(requestUrl);
+          setAnswer({ url: requestUrl, rows: [], failure: getErrorMessage(err) });
         }
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      setAnswer(null);
+    };
   }, [requestUrl, rowsKey, label, retryToken]);
 
   const onChange = (value: string) => {
     setQuery(value);
     setPage(1);
-    if (value.length < MIN_SEARCH_LENGTH) setResults([]);
   };
 
-  const clear = () => {
-    setQuery('');
-    setPage(1);
-    setResults([]);
-  };
-
-  const ordered = order ? order(results) : results;
+  const rows = current?.rows ?? [];
+  const ordered = order ? order(rows) : rows;
 
   return {
     query,
     debouncedQuery,
-    active: query.length >= MIN_SEARCH_LENGTH,
+    active,
     isSearching,
-    error,
+    error: current?.failure !== undefined
+      ? { message: current.failure, retry: () => setRetryToken((t) => t + 1) }
+      : null,
     page,
     setPage,
     pageRows: ordered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE),
-    totalPages: Math.ceil(results.length / ITEMS_PER_PAGE),
+    totalPages: Math.ceil(rows.length / ITEMS_PER_PAGE),
     onChange,
-    clear,
+    clear: () => onChange(''),
   };
 }

@@ -84,11 +84,17 @@ describe('players list search', () => {
     }
   });
 
-  it('returns no rows and a zero total for no matches, or a page past the last', async () => {
+  it('returns no rows and a zero total for no matches', async () => {
     expect(await getPlayersFromCache(1, 'zzqqxx' as never)).toEqual({ players: [], total: 0, totalPages: 0 });
-    const beyond = await getPlayersFromCache(5, 'surfer' as never);
-    expect(beyond.players).toEqual([]);
-    expect(beyond.total).toBeGreaterThan(0);
+  });
+
+  it('answers a page past the last match with the last matches', async () => {
+    expect(await getPlayersFromCache(5, 'surfer' as never)).toEqual(await getPlayersFromCache(1, 'surfer' as never));
+
+    const matches = byListOrder.filter((p) => p.name?.includes('player'));
+    const { players, totalPages } = await getPlayersFromCache(99, 'player' as never);
+    expect(totalPages).toBeGreaterThan(1);
+    expect(players.map((p) => p.steamid)).toEqual(matches.slice((totalPages - 1) * ITEMS_PER_PAGE).map((p) => p.steamid));
   });
 
   it('feeds the search dropdown the top matches by points', async () => {

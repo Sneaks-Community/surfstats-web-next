@@ -297,6 +297,89 @@ test.describe('map leaderboard', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(rows(page)).toHaveCount(20);
   });
+
+  test('clearing a failed search brings the leaderboard back', async ({ page }) => {
+    await page.route('**/api/maps/surf_fixture/records?q=**', (route) =>
+      route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Service temporarily unavailable"}' }));
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await page.getByPlaceholder('Search players...').fill('surfer');
+    await expect(page.getByText(/Couldn.t load records/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(rows(page)).toHaveCount(20);
+  });
+
+  test('a search answered after it was cleared changes nothing', async ({ page }) => {
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    await page.route('**/api/maps/surf_fixture/records?q=**', async (route) => {
+      await answered;
+      await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Service temporarily unavailable"}' }).catch(() => undefined);
+    });
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    const search = page.waitForRequest(/records\?q=surfer/);
+    await page.getByPlaceholder('Search players...').fill('surfer');
+    await search;
+
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    answer();
+    await expect(rows(page)).toHaveCount(20);
+    await page.waitForTimeout(600); // past the 400 ms typing delay
+    await expect(rows(page)).toHaveCount(20);
+  });
+
+  test('typing a cleared search again shows its players', async ({ page }) => {
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    const box = page.getByPlaceholder('Search players...');
+    await box.fill('surfer');
+    await expect(rows(page)).toHaveCount(5);
+
+    await box.fill('');
+    await box.fill('surfer');
+    await expect(rows(page)).toHaveCount(5);
+  });
+
+  test('Back returns to the page the player was opened from', async ({ page }) => {
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await page.getByRole('button', { name: '2', exact: true }).click();
+    await expect(rows(page)).toHaveCount(15); // the rest of 35
+    await rows(page).getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/players\//);
+
+    await page.goBack();
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await expect(rows(page)).toHaveCount(15);
+    await expect(page.getByRole('button', { name: '2', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  for (const asked of [2, 99]) {
+    test(`opens page 2 of 2 from ?page=${asked}`, async ({ page }) => {
+      await page.goto(`/maps/surf_fixture?page=${asked}`);
+      await page.getByRole('tab', { name: 'Times' }).click();
+      await expect(rows(page)).toHaveCount(15);
+      await expect(page.getByRole('button', { name: '2', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(page).toHaveURL(/[?&]page=2&/);
+    });
+  }
+
+  test('another map starts on its own page 1', async ({ page }) => {
+    await page.goto('/maps/surf_fixture');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await page.getByRole('button', { name: '2', exact: true }).click();
+    await expect(page).toHaveURL(/[?&]page=2&/);
+
+    const search = page.getByRole('combobox', { name: 'Search players or maps' });
+    await search.fill('surf_other');
+    await page.getByRole('option', { name: /^surf_other/ }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('surf_other');
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await expect(rows(page)).toHaveCount(3);
+    await expect(page).toHaveURL(/surf_other\?.*[?&]page=1&/);
+  });
 });
 
 test.describe('counts', () => {
@@ -347,6 +430,17 @@ test.describe('players list', () => {
     expect(one).toHaveLength(20);
     expect(one.slice(-3)).toEqual(['18', '18', '18']);
     expect(two.slice(0, 3)).toEqual(['18', '18', '18']);
+  });
+
+  test('a page past the last match shows the last matches', async ({ page }) => {
+    const players = page.locator('main .divide-y > div');
+    await page.goto('/players?q=surfer07&page=2');
+    await expect(players).toHaveCount(1);
+    await expect(players).toContainText('surfer07');
+
+    await page.goto('/players?q=player&page=4');
+    await expect(page.getByRole('link', { name: '3', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(players.last()).toContainText('player');
   });
 });
 

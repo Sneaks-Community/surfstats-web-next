@@ -128,7 +128,8 @@ export default function MapRecordsTabs({
   const staged = isStagedMap({ stages: numStages });
 
   const initialTab = oneOf(TABS, searchParams.get('tab'), 'map');
-  const initialPage = parseIntParam(searchParams.get('page'));
+  const mapPages = Math.ceil(totalRecords / ITEMS_PER_PAGE);
+  const initialPage = parseIntParam(searchParams.get('page'), { max: Math.max(1, mapPages) });
   const initialBonus = parseIntParam(searchParams.get('bonus'));
   const initialBonusPage = parseIntParam(searchParams.get('bonusPage'));
   const initialStage = parseIntParam(searchParams.get('stage'));
@@ -195,12 +196,6 @@ export default function MapRecordsTabs({
     'stages',
     'MapRecordsTabs stage'
   );
-
-  // Reset on map change; mapname is the only dep, to avoid pagination issues.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset on map change; page 1 then loads for the new map
-    setLeaderboardPage(1);
-  }, [mapname]);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -412,7 +407,7 @@ export default function MapRecordsTabs({
             loadingLabel={mapSearch.isSearching ? 'Searching all completions...' : 'Loading completions...'}
             emptyMessage={mapSearch.active ? 'No players found matching your search.' : 'No completions yet.'}
             page={mapSearch.active ? mapSearch.page : leaderboardPage}
-            totalPages={mapSearch.active ? mapSearch.totalPages : Math.ceil(totalRecords / ITEMS_PER_PAGE)}
+            totalPages={mapSearch.active ? mapSearch.totalPages : mapPages}
             onPageChange={mapSearch.active ? mapSearch.setPage : handlePageChange}
           />
         )}
