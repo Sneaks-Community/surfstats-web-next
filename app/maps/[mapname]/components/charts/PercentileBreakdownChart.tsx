@@ -149,7 +149,7 @@ export default function PercentileBreakdownChart({ data }: PercentileBreakdownCh
 
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
-      <h3 className="text-sm font-semibold text-text mb-2">Completion Time Percentiles</h3>
+      <h2 className="text-sm font-semibold text-text mb-2">Completion Time Percentiles</h2>
       <div className="flex-1 min-h-[200px]">
         <Bar data={chartData} options={options} aria-label={summary} />
       </div>

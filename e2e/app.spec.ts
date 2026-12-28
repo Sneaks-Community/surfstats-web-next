@@ -28,6 +28,49 @@ test.describe('navigation', () => {
   });
 });
 
+test.describe('players menu', () => {
+  test('opens from the keyboard and closes with Escape or by leaving it', async ({ page }) => {
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'Players menu' });
+    const countries = page.getByRole('link', { name: 'Countries', exact: true });
+
+    await button.focus();
+    await expect(countries).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(countries).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(countries).toBeHidden();
+    await expect(button).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    await expect(countries).toBeHidden();
+  });
+
+  test.describe('on a wide touch screen', () => {
+    test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
+
+    test('reaches Countries, and a tap elsewhere closes it', async ({ page }) => {
+      await page.goto('/');
+      const button = page.getByRole('button', { name: 'Players menu' });
+      const countries = page.getByRole('link', { name: 'Countries', exact: true });
+
+      await button.tap();
+      await expect(countries).toBeVisible();
+      await page.getByRole('heading', { level: 1 }).tap();
+      await expect(countries).toBeHidden();
+
+      await button.tap();
+      await countries.tap();
+      await expect(page).toHaveURL(/\/players\/countries$/);
+      await expect(countries).toBeHidden();
+    });
+  });
+});
+
 test.describe('search', () => {
   test('opens a player from the keyboard', async ({ page }) => {
     await page.goto('/');
@@ -205,6 +248,19 @@ test.describe('map leaderboard', () => {
     await page.getByRole('button', { name: 'Bonus 2' }).click();
     await expect(rows(page)).toHaveCount(6);
     await expect(rows(page).nth(0)).toContainText('player10');
+  });
+
+  test('never says a stage is empty before its times arrive', async ({ page }) => {
+    await page.goto('/maps/surf_fixture?tab=stages');
+    // Records the message even if it shows for a single frame.
+    await page.evaluate(() => {
+      new MutationObserver(() => {
+        if (document.body.textContent.includes('No stage completions')) document.body.dataset.flashed = 'true';
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await page.getByRole('tab', { name: 'Times' }).click();
+    await expect(rows(page).nth(0)).toContainText('surfer00');
+    await expect(page.locator('body')).not.toHaveAttribute('data-flashed');
   });
 
   test('recovers from a failed load with Try again', async ({ page }) => {

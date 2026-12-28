@@ -67,7 +67,7 @@ export default async function SearchPage({
               <div className="flex items-center gap-4">
                 <div className="text-sm text-text-muted text-right">
                   <div className="font-medium text-text">{player.points.toLocaleString()}</div>
-                  <div className="text-[10px] uppercase tracking-wider">Points</div>
+                  <div className="text-xs uppercase tracking-wider">Points</div>
                 </div>
                 <ChevronRight className="h-5 w-5 text-text-placeholder group-hover:text-text-muted transition-colors" />
               </div>

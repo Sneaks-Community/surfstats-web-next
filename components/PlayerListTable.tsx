@@ -62,7 +62,7 @@ function Header({ sort, rankLabel }: { sort?: PlayerListSort; rankLabel: string 
         return (
         <div
           key={col.key}
-          className={`${col.width} ${col.right ? 'justify-end text-right' : ''} text-[11px] sm:text-xs font-medium text-text-muted uppercase tracking-wider`}
+          className={`${col.width} ${col.right ? 'justify-end text-right' : ''} text-xs font-medium text-text-muted uppercase tracking-wider`}
         >
           {sort ? (
             <SortLink

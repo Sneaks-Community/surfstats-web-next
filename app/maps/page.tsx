@@ -137,7 +137,7 @@ export default async function MapsPage({
                   {/* Dark at the bottom so the white name reads over bright, dark and missing images. */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 via-50% to-transparent" />
                   <div className="absolute bottom-2 left-3 right-3">
-                    <h3 className="text-lg font-bold text-white truncate drop-shadow-lg">{map.mapname}</h3>
+                    <h2 className="text-lg font-bold text-white truncate drop-shadow-lg">{map.mapname}</h2>
                     <TierBadge tier={map.tier} variant="image" className="mt-1" />
                   </div>
                 <div className="absolute top-2 right-2 flex items-center gap-3 px-2 py-1 bg-black/50 backdrop-blur-sm rounded-md text-xs text-white">
@@ -173,7 +173,7 @@ export default async function MapsPage({
           {paginatedMaps.length === 0 && (
             <div className="text-center py-12 bg-surface border border-border rounded-xl">
               <MapIcon className="h-12 w-12 text-text-placeholder mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-text">No maps found</h3>
+              <h2 className="text-lg font-medium text-text">No maps found</h2>
               <p className="text-text-muted mt-1">Try adjusting your search or filters.</p>
             </div>
           )}

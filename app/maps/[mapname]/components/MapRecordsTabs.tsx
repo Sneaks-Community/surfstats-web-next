@@ -13,12 +13,9 @@ import {
   isStagedMap,
   type SortDirection,
 } from '@/lib/utils';
-import { useRecordSearch, type LoadError } from '@/hooks/useRecordSearch';
+import { useRecordSearch } from '@/hooks/useRecordSearch';
 import { useRecordsPage } from '@/hooks/useRecordsPage';
 import { useTabs } from '@/hooks/useTabs';
-import { clientError } from '@/lib/client-logger';
-import { getErrorMessage, isAbortError } from '@/lib/errors';
-import { fetchJson } from '@/lib/fetch-json';
 import type { BonusRecord, MapRecord, StageRecord } from '@/lib/map-records-cache';
 import LeaderboardTable, { type LeaderboardRow, type SortField } from './LeaderboardTable';
 
@@ -27,11 +24,6 @@ interface MapRecordsTabsProps {
   mapname: string;
   numBonuses: number;
   numStages: number;
-}
-
-interface StagesResponse {
-  stages?: StageRecord[];
-  pagination?: { total: number };
 }
 
 type TabType = 'map' | 'bonus' | 'stages';
@@ -153,14 +145,6 @@ export default function MapRecordsTabs({
   const [sortDirection, setSortDirection] = useState<SortDirection>(initialSortDir);
   const { tablistProps, tabProps, panelProps } = useTabs(activeTab);
 
-  const [allStageRecords, setAllStageRecords] = useState<StageRecord[]>([]);
-  const [totalStageRecords, setTotalStageRecords] = useState(0);
-  const [isLoadingStages, setIsLoadingStages] = useState(false);
-
-  // The stage tab's load error; map and bonus pages and each search carry their own.
-  const [loadError, setLoadError] = useState<LoadError | null>(null);
-  const [retryToken, setRetryToken] = useState(0);
-
   // One server-side search per tab; the URL closes over the map and selected bonus/stage,
   // so changing either re-runs that tab's search.
   const mapSearch = useRecordSearch<MapRecord>({
@@ -202,44 +186,20 @@ export default function MapRecordsTabs({
     'bonuses',
     'MapRecordsTabs bonus'
   );
+  // The stage's whole top 100 in rank order; sorting and paging happen here.
+  const stageRecords = useRecordsPage<StageRecord>(
+    activeTab === 'stages' && staged && !stageSearch.active
+      ? `/api/maps/${mapname}/stages?stage=${selectedStage}`
+      : null,
+    'stages',
+    'MapRecordsTabs stage'
+  );
 
   // Reset on map change; mapname is the only dep, to avoid pagination issues.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset on map change; page 1 then loads for the new map
     setLeaderboardPage(1);
-    setAllStageRecords([]);
-    setTotalStageRecords(0);
-    setLoadError(null);
   }, [mapname]);
-
-  // Loads the stage's top 100 in rank order (sorting is client-side). Aborts rather than
-  // guarding in-flight, so a stale response from rapid stage switching never wins.
-  useEffect(() => {
-    if (activeTab !== 'stages' || !staged) return;
-
-    const controller = new AbortController();
-    void (async () => {
-      setIsLoadingStages(true);
-      setLoadError(null);
-      try {
-        const data = await fetchJson<StagesResponse>(
-          `/api/maps/${mapname}/stages?stage=${selectedStage}`,
-          { signal: controller.signal }
-        );
-        setAllStageRecords(data.stages ?? []);
-        setTotalStageRecords(data.pagination?.total ?? 0);
-      } catch (err: unknown) {
-        if (isAbortError(err)) return;
-        clientError(`Failed to load stage records: ${getErrorMessage(err)}`);
-        setAllStageRecords([]);
-        setTotalStageRecords(0);
-        setLoadError({ message: getErrorMessage(err), retry: () => setRetryToken((t) => t + 1) });
-      } finally {
-        if (!controller.signal.aborted) setIsLoadingStages(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab, selectedStage, staged, mapname, retryToken]);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -330,8 +290,8 @@ export default function MapRecordsTabs({
   };
 
   const sortedStageRecords = useMemo(
-    () => sortRows(allStageRecords, sortField, sortDirection, (r) => r.runtime),
-    [allStageRecords, sortField, sortDirection]
+    () => sortRows(stageRecords.rows, sortField, sortDirection, (r) => r.runtime),
+    [stageRecords.rows, sortField, sortDirection]
   );
 
   // Search (≥3 chars) shows its results in the chosen order; otherwise map and bonus show the API's page.
@@ -484,8 +444,8 @@ export default function MapRecordsTabs({
             sortDirection={sortDirection}
             onSort={handleStageSort}
             query={stageSearch.query}
-            error={stageSearch.error ?? loadError}
-            loading={stageSearch.isSearching || isLoadingStages}
+            error={stageSearch.error ?? stageRecords.error}
+            loading={stageSearch.isSearching || stageRecords.loading}
             loadingLabel={stageSearch.isSearching ? 'Searching all completions...' : 'Loading stage completions...'}
             emptyMessage={
               stageSearch.active
@@ -496,7 +456,7 @@ export default function MapRecordsTabs({
             totalPages={
               stageSearch.active
                 ? stageSearch.totalPages
-                : Math.min(Math.ceil(totalStageRecords / ITEMS_PER_PAGE), MAX_STAGE_PAGES)
+                : Math.min(Math.ceil(stageRecords.total / ITEMS_PER_PAGE), MAX_STAGE_PAGES)
             }
             onPageChange={stageSearch.active ? stageSearch.setPage : handlePageChange}
           />

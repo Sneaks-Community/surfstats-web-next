@@ -27,6 +27,10 @@ export function Navigation({ siteName, showServers }: { siteName: string; showSe
   const [mobilePlayersExpanded, setMobilePlayersExpanded] = useState(false);
   // Hover alone would keep the panel open after a child click, since the pointer is still on it
   const [dropdownDismissed, setDropdownDismissed] = useState(false);
+  // Opened by the chevron, for touch and keyboard; hover opens the panel on its own.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
@@ -42,12 +46,31 @@ export function Navigation({ siteName, showServers }: { siteName: string; showSe
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
-  // Escape hides the Players panel; focus moves to its parent link first, since hiding the panel
-  // would drop focus from a child link.
+  // A tap or focus anywhere else closes the Players panel.
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onOutside = (e: Event) => {
+      if (!panelRef.current?.contains(e.target as Node)) setPanelOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('focusin', onOutside);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('focusin', onOutside);
+    };
+  }, [panelOpen]);
+
+  const setPanel = (open: boolean) => {
+    setPanelOpen(open);
+    setDropdownDismissed(!open);
+  };
+
+  // Escape hides the Players panel; focus on a child link moves to the button first, since
+  // hiding the panel would drop it.
   const dismissPanelOnEscape = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Escape') return;
-    (e.currentTarget.closest('.group')?.querySelector('a') as HTMLElement | null)?.focus();
-    setDropdownDismissed(true);
+    if (e.currentTarget.closest('#players-panel')) panelButtonRef.current?.focus();
+    setPanel(false);
   };
 
   const isActive = (href: string) => {
@@ -73,27 +96,47 @@ export function Navigation({ siteName, showServers }: { siteName: string; showSe
               <div className="flex items-baseline space-x-4">
                 {links.map((link) => (
                   link.children ? (
-                    // Hover plus focus-within, so the panel is reachable by Tab
-                    <div key={link.href} className="group relative">
-                      <Link
-                        href={link.href}
-                        onMouseEnter={() => setDropdownDismissed(false)}
-                        onFocus={() => setDropdownDismissed(false)}
-                        onKeyDown={dismissPanelOnEscape}
-                        className={`inline-flex items-center gap-1 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    <div
+                      key={link.href}
+                      ref={panelRef}
+                      className="group relative"
+                    >
+                      <div
+                        className={`inline-flex items-center rounded-md text-sm font-medium transition-colors ${
                           isParentActive(link.href)
                             ? 'text-text bg-surface-hover'
                             : 'text-text-muted hover:bg-surface-hover hover:text-text'
                         }`}
                       >
-                        {link.label}
-                        <ChevronDown className="h-4 w-4" />
-                      </Link>
+                        <Link
+                          href={link.href}
+                          onMouseEnter={() => setDropdownDismissed(false)}
+                          onClick={() => setPanel(false)}
+                          onKeyDown={dismissPanelOnEscape}
+                          className="rounded-l-md py-2 pl-3 pr-1"
+                        >
+                          {link.label}
+                        </Link>
+                        <button
+                          ref={panelButtonRef}
+                          type="button"
+                          onMouseEnter={() => setDropdownDismissed(false)}
+                          onClick={() => setPanel(!panelOpen)}
+                          onKeyDown={dismissPanelOnEscape}
+                          aria-label={`${link.label} menu`}
+                          aria-expanded={panelOpen}
+                          aria-controls="players-panel"
+                          className="rounded-r-md py-2.5 pr-3 cursor-pointer"
+                        >
+                          <ChevronDown className="h-4 w-4" />
+                        </button>
+                      </div>
                       
                       {/* Panel uses visibility so its links leave the tab order until shown */}
                       <div
-                        className={`invisible absolute left-0 mt-0 w-48 rounded-md shadow-lg bg-surface border border-border ${
-                          dropdownDismissed ? '' : 'group-hover:visible group-focus-within:visible'
+                        id="players-panel"
+                        className={`absolute left-0 mt-0 w-48 rounded-md shadow-lg bg-surface border border-border ${
+                          panelOpen ? 'visible' : `invisible ${dropdownDismissed ? '' : 'group-hover:visible'}`
                         }`}
                       >
                         <div className="py-1">
@@ -101,7 +144,7 @@ export function Navigation({ siteName, showServers }: { siteName: string; showSe
                             <Link
                               key={child.href}
                               href={child.href}
-                              onClick={() => setDropdownDismissed(true)}
+                              onClick={() => setPanel(false)}
                               onKeyDown={dismissPanelOnEscape}
                               aria-current={isActive(child.href) ? 'page' : undefined}
                               className={`block px-4 py-2 text-sm transition-colors ${

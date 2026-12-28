@@ -136,13 +136,13 @@ export default function ServerCard({
               onClick={() => void copyAddress()}
               title="Copy address to clipboard"
               aria-label={copied ? 'Address copied to clipboard' : `Copy ${address} to clipboard`}
-              className="group self-start pointer-events-auto inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text font-mono transition-colors cursor-pointer"
+              className="self-start -my-1 py-1 pointer-events-auto inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text font-mono transition-colors cursor-pointer"
             >
               <span>{address}</span>
               {copied ? (
                 <Check className="h-3 w-3 text-green-500" />
               ) : (
-                <Copy className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <Copy className="h-3 w-3" />
               )}
             </button>
           </div>

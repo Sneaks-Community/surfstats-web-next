@@ -98,7 +98,7 @@ export default function CompletionBreakdownChart({ counts }: CompletionBreakdown
 
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
-      <h3 className="text-sm font-semibold text-text mb-2">Completion Breakdown</h3>
+      <h2 className="text-sm font-semibold text-text mb-2">Completion Breakdown</h2>
       <div className="flex-1 min-h-[200px] relative">
         <Doughnut data={chartData} options={options} aria-label={summary} />
         {/* Center total, over the doughnut hole */}

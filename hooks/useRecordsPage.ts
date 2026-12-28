@@ -6,10 +6,11 @@ import { getErrorMessage, isAbortError } from '@/lib/errors';
 import { fetchJson } from '@/lib/fetch-json';
 import type { LoadError } from './useRecordSearch';
 
-/** The map endpoint returns its rows under `records`, the bonus endpoint under `bonuses`. */
+/** Each endpoint names its rows differently: map `records`, bonus `bonuses`, stage `stages`. */
 interface RecordsPageResponse<T> {
   records?: T[];
   bonuses?: T[];
+  stages?: T[];
   pagination?: { total: number };
 }
 
@@ -26,11 +27,11 @@ export interface RecordsPage<T> {
   error: LoadError | null;
 }
 
-/** One server-sorted page of a record tab; a null `url` (search active, tab hidden) requests
+/** One page of a record tab as the API sends it; a null `url` (search active, tab hidden) requests
  * nothing. Loaded pages are kept per URL, and a new URL aborts the request still in flight. */
 export function useRecordsPage<T>(
   url: string | null,
-  rowsKey: 'records' | 'bonuses',
+  rowsKey: 'records' | 'bonuses' | 'stages',
   label: string
 ): RecordsPage<T> {
   const [pages, setPages] = useState<ReadonlyMap<string, LoadedPage<T>>>(new Map());

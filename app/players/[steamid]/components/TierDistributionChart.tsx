@@ -158,7 +158,7 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
   return (
     <div className="bg-surface border border-border rounded-xl p-2 h-full flex flex-col">
       <div className="flex items-center justify-between mb-2 px-1">
-        <h3 className="text-sm font-semibold text-text">Tier Distribution</h3>
+        <h2 className="text-sm font-semibold text-text">Tier Distribution</h2>
         {summaryInfo && (
           <div className="flex items-center gap-2 text-xs text-text-muted">
             <span className="text-yellow-800 dark:text-yellow-500">L:{summaryInfo.totalLinear}</span>

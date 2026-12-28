@@ -48,7 +48,10 @@ export default function FeaturedMaps({
             <TierBadge tier={m.tier} variant="image" className="absolute top-2 left-2" />
           </Link>
           <div className="p-2.5">
-            <MapLinkWithPreview mapname={m.mapname}>{m.mapname}</MapLinkWithPreview>
+            {/* One line, so every thumbnail in the row keeps the same height. */}
+            <div title={m.mapname}>
+              <MapLinkWithPreview mapname={m.mapname} className="block truncate text-primary hover:underline font-medium" />
+            </div>
             <div className="text-xs text-text-muted mt-1 tabular-nums">
               {m.completions.toLocaleString()} completions
             </div>

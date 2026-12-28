@@ -319,7 +319,7 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-text">Completion Percentile</h3>
+        <h2 className="text-sm font-semibold text-text">Completion Percentile</h2>
         {summaryStats && (
           <div className="flex items-center gap-3 text-xs text-text-muted">
             <span>Avg: <span className="text-text font-medium">{summaryStats.avgWR.toFixed(1)}%</span></span>

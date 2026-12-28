@@ -78,7 +78,7 @@ export default function ActivityHeatmapChart({ data }: ActivityHeatmapChartProps
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <div className="flex items-start justify-between mb-3 gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-text">Activity Heatmap</h3>
+          <h2 className="text-sm font-semibold text-text">Activity Heatmap</h2>
           {/* Query keeps only the newest N connections; don't imply it's the full history. */}
           <p className="text-xs text-text-muted">
             Last {HEATMAP_MAX_SESSIONS.toLocaleString()} sessions • times in {displayTz}
