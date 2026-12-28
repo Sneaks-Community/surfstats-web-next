@@ -24,7 +24,9 @@ export interface ServerStatus {
   online: boolean;
   name?: string;
   map?: string;
+  /** Real players only. */
   players?: number;
+  bots?: number;
   maxplayers?: number;
   ping?: number;
   playerList?: Player[];
@@ -54,12 +56,17 @@ export async function fetchServersFromGame(): Promise<ServerStatus[]> {
           const duration = Date.now() - serverStart;
           logger.debug(`[ServerCache] Server ${config.name} responded in ${duration}ms`);
 
+          // The totals, not the name list: a server can send fewer names than it has players, and
+          // GameDig then mistakes some of those players for bots.
+          const bots = Math.min(state.raw.numbots ?? 0, state.numplayers);
+
           return {
             config,
             online: true,
             name: state.name,
             map: state.map,
-            players: state.players.length,
+            players: state.numplayers - bots,
+            bots,
             maxplayers: state.maxplayers,
             ping: state.ping,
             playerList: state.players.map((p: GameDigPlayer) => ({

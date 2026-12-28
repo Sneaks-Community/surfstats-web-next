@@ -18,8 +18,11 @@ declare module 'gamedig' {
     name: string;
     map: string;
     players: GameDigPlayer[];
+    /** Everyone connected, bots included. */
+    numplayers: number;
     maxplayers: number;
     ping: number;
+    raw: { numbots?: number };
   }
 
   // Static methods only; never instantiated.

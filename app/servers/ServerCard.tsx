@@ -38,11 +38,26 @@ function MapBackdrop({ src }: { src: string }) {
 
 function StatusDot({ server }: { server: ServerStatus }) {
   if (!server.online) return <span className="inline-flex rounded-full h-2 w-2 bg-red-500 shrink-0" />;
-  const color = (server.players ?? 0) < (server.maxplayers ?? 0) ? 'bg-green-500' : 'bg-yellow-500';
+  // Bots take up slots too.
+  const taken = (server.players ?? 0) + (server.bots ?? 0);
+  const color = taken < (server.maxplayers ?? 0) ? 'bg-green-500' : 'bg-yellow-500';
   return (
     <span className="relative flex h-2 w-2 shrink-0">
       <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${color}`}></span>
       <span className={`relative inline-flex rounded-full h-2 w-2 ${color}`}></span>
+    </span>
+  );
+}
+
+/** Real players, bots in parentheses if there are any, and slots: `3 (2) / 32`. */
+function PlayerCount({ server }: { server: ServerStatus }) {
+  return (
+    <span>
+      {server.players}{' '}
+      <span className="text-text-muted">
+        {server.bots ? <>({server.bots}<span className="sr-only"> {server.bots === 1 ? 'bot' : 'bots'}</span>) </> : null}
+        / {server.maxplayers}
+      </span>
     </span>
   );
 }
@@ -150,7 +165,7 @@ export default function ServerCard({
             <div className="flex flex-col items-end justify-between shrink-0">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-surface/80 px-2 py-0.5 text-sm font-medium text-text tabular-nums">
                 <Users className="h-3.5 w-3.5 text-text-muted" />
-                {server.players} <span className="text-text-muted">/ {server.maxplayers}</span>
+                <PlayerCount server={server} />
               </span>
               <div className="flex items-center gap-2">
                 {connect}
@@ -201,7 +216,7 @@ export default function ServerCard({
             <div className="min-h-0 overflow-y-auto p-4">
               <h3 className="text-sm font-medium text-text-muted mb-3 flex items-center gap-2">
                 <Users className="h-4 w-4" />
-                {server.players} / {server.maxplayers} players
+                <span><PlayerCount server={server} /> players</span>
               </h3>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {players.map((player: Player, idx: number) => (
