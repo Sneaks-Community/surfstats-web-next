@@ -1,7 +1,7 @@
 services:
 
   surfstats-web-next:
-    image: ghcr.io/sneaks-community/surfstats-web-next:dev
+    image: ghcr.io/sneaks-community/surfstats-web-next:latest
     container_name: surfstats-web-next
     restart: unless-stopped
     security_opt:
