@@ -26,11 +26,29 @@ const BONUS_RUNS = [
   [1, '2024-02-01 00:00:00'],
 ];
 
+const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
+// Each set of times (seconds) goes on a map of its own; 10, 100 and 200 runs land exactly on a cutoff.
+const TIME_CASES: Array<{ name: string; times: number[]; p1: number; p10: number; median: number; avg: number }> = [
+  { name: '1 run', times: [1], p1: 1, p10: 1, median: 1, avg: 1 },
+  { name: '2 runs', times: upTo(2), p1: 1, p10: 1, median: 1.5, avg: 1.5 },
+  { name: '3 runs', times: upTo(3), p1: 1, p10: 1, median: 2, avg: 2 },
+  { name: '10 runs', times: upTo(10), p1: 1, p10: 1, median: 5.5, avg: 5.5 },
+  { name: '11 runs', times: upTo(11), p1: 1, p10: 2, median: 6, avg: 6 },
+  { name: '100 runs', times: upTo(100), p1: 1, p10: 10, median: 50.5, avg: 50.5 },
+  { name: '101 runs', times: upTo(101), p1: 2, p10: 11, median: 51, avg: 51 },
+  { name: '200 runs', times: upTo(200), p1: 2, p10: 20, median: 100.5, avg: 100.5 },
+  { name: 'tied runs, each counted', times: [5, 5, 5, 8], p1: 5, p10: 5, median: 5, avg: 5.75 },
+  { name: 'ties on both sides of the middle', times: [5, 5, 8, 8], p1: 5, p10: 5, median: 6.5, avg: 6.5 },
+  { name: 'fractions of a second', times: [60.125, 60.25], p1: 60.125, p10: 60.125, median: 60.1875, avg: 60.1875 },
+];
+const timeCaseMap = (index: number): string => `surf_times_${index}`;
+
 // Read when lib/db is imported. One connection, so a test's SET SESSION covers every query.
 vi.stubEnv('MYSQL_DATABASE', MONTHLY_DATABASE);
 vi.stubEnv('DB_CONNECTION_LIMIT', '1');
 
-const { getBonusCompletionsOverTimeFromCache, getCompletionsOverTimeFromCache } = await import('../../lib/map-stats-cache');
+const { getBonusCompletionsOverTimeFromCache, getCompletionsOverTimeFromCache, getPercentileTimesFromCache } =
+  await import('../../lib/map-stats-cache');
 const { default: pool } = await import('../../lib/db');
 
 beforeAll(async () => {
@@ -46,6 +64,9 @@ beforeAll(async () => {
     [RUNS.map(([map, date], i) => [steamid(i), map, 60 + i, 300, date])]);
   await root.query('INSERT INTO ck_bonus (steamid, mapname, runtime, zonegroup, startspeed, date) VALUES ?',
     [BONUS_RUNS.map(([zonegroup, date], i) => [steamid(i), MAP, 20 + i, zonegroup, 280, date])]);
+  // Slowest first, so insertion order can't pass for time order.
+  await root.query('INSERT INTO ck_playertimes (steamid, mapname, runtimepro, startspeed) VALUES ?',
+    [TIME_CASES.flatMap(({ times }, index) => times.toReversed().map((time, i) => [steamid(i), timeCaseMap(index), time, 300]))]);
   await root.end();
 });
 
@@ -77,5 +98,22 @@ describe.each([
   it('returns no months for a map without runs or bonuses', async () => {
     expect(await getCompletionsOverTimeFromCache('surf_unplayed')).toEqual([]);
     expect(await getBonusCompletionsOverTimeFromCache(NO_BONUS_MAP)).toEqual({});
+  });
+});
+
+describe('completion time percentiles', () => {
+  it.each(TIME_CASES.map((timeCase, index) => ({ ...timeCase, map: timeCaseMap(index) })))(
+    'uses nearest-rank cutoffs and the middle of the times: $name',
+    async ({ map, times, p1, p10, median, avg }) => {
+      expect(await getPercentileTimesFromCache(map)).toEqual({
+        wrTime: times[0], p1Time: p1, p10Time: p10, medianTime: median, avgTime: avg,
+      });
+    }
+  );
+
+  it('has no times for a map without runs', async () => {
+    expect(await getPercentileTimesFromCache('surf_unplayed')).toEqual({
+      wrTime: null, p1Time: null, p10Time: null, medianTime: null, avgTime: null,
+    });
   });
 });

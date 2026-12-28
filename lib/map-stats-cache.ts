@@ -18,7 +18,7 @@ export const MAP_STATS_SUFFIXES = {
   timeOnMap: 'stats:time-on-map',
   checkpoints: 'stats:checkpoints',
   bonusTime: 'stats:bonus-time',
-  percentiles: 'stats:percentiles',
+  percentiles: 'stats:percentiles:v2',
 } as const;
 
 /** The sixth series, keyed per checkpoint count. */
@@ -315,7 +315,7 @@ export async function getTimeOnMapDataFromCache(
   });
 }
 
-/** Percentiles via LIMIT/OFFSET, for MariaDB compatibility. */
+/** Nearest-rank top 1% and 10% cutoffs, median and average, via LIMIT/OFFSET for MariaDB compatibility. */
 export async function getPercentileTimesFromCache(
   mapname: string,
   { force = false }: RefreshOptions = {}
@@ -359,10 +359,11 @@ export async function getPercentileTimesFromCache(
         return { wrTime: null, p1Time: null, p10Time: null, medianTime: null, avgTime: null };
       }
 
-      // 0-indexed row offsets for `LIMIT 1 OFFSET ?`.
-      const p1Offset = Math.max(0, Math.floor(totalCount * 0.01));
-      const p10Offset = Math.max(0, Math.floor(totalCount * 0.10));
-      const medianOffset = Math.max(0, Math.floor(totalCount * 0.50));
+      // 0-indexed row offsets.
+      const p1Offset = Math.ceil(totalCount / 100) - 1;
+      const p10Offset = Math.ceil(totalCount / 10) - 1;
+      const medianOffset = Math.ceil(totalCount / 2) - 1;
+      const medianRowCount = totalCount % 2 === 0 ? 2 : 1; // an even count averages its two middle times
 
       const [p1Rows] = await pool.query<RowDataPacket[]>(`
         SELECT runtimepro FROM ck_playertimes
@@ -379,17 +380,19 @@ export async function getPercentileTimesFromCache(
       `, [validMapname, p10Offset]);
 
       const [medianRows] = await pool.query<RowDataPacket[]>(`
-        SELECT runtimepro FROM ck_playertimes
-        WHERE mapname = ?
-        ORDER BY runtimepro ASC
-        LIMIT 1 OFFSET ?
-      `, [validMapname, medianOffset]);
+        SELECT AVG(runtimepro) as medianTime FROM (
+          SELECT runtimepro FROM ck_playertimes
+          WHERE mapname = ?
+          ORDER BY runtimepro ASC
+          LIMIT ? OFFSET ?
+        ) as middle
+      `, [validMapname, medianRowCount, medianOffset]);
 
       return {
         wrTime: summary.wrTime ? Number(summary.wrTime) : null,
         p1Time: p1Rows[0].runtimepro ? Number(p1Rows[0].runtimepro) : null,
         p10Time: p10Rows[0].runtimepro ? Number(p10Rows[0].runtimepro) : null,
-        medianTime: medianRows[0].runtimepro ? Number(medianRows[0].runtimepro) : null,
+        medianTime: medianRows[0].medianTime ? Number(medianRows[0].medianTime) : null,
         avgTime: summary.avgTime ? Number(summary.avgTime) : null,
       };
     },
