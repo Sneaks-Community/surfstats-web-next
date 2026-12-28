@@ -60,7 +60,8 @@ test.describe('players menu', () => {
 
       await button.tap();
       await expect(countries).toBeVisible();
-      await page.getByRole('heading', { level: 1 }).tap();
+      // The heading's left edge: the open menu can cover its center.
+      await page.getByRole('heading', { level: 1 }).tap({ position: { x: 5, y: 5 } });
       await expect(countries).toBeHidden();
 
       await button.tap();
