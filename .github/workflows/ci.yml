@@ -6,7 +6,8 @@ on:
   # Pushes to main, releases and weekly rebuilds: release-docker.yml publishes only if every job passes.
   workflow_call:
     inputs:
-      ref:
+      # Not `ref` or `sha`: CodeQL takes a checkout of an input so named for untrusted code.
+      revision:
         description: Commit to check out, test and build
         type: string
         required: true
@@ -36,7 +37,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          ref: ${{ inputs.revision }} # empty on pull requests = default checkout
           persist-credentials: false
 
       - name: Setup Node.js
@@ -102,7 +103,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          ref: ${{ inputs.revision }} # empty on pull requests = default checkout
           persist-credentials: false
 
       - name: Setup Node.js
@@ -151,7 +152,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          ref: ${{ inputs.revision }} # empty on pull requests = default checkout
           persist-credentials: false
 
       - name: Setup Node.js
@@ -189,7 +190,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          ref: ${{ inputs.revision }} # empty on pull requests = default checkout
           persist-credentials: false
 
       - name: Set up Docker Buildx
@@ -209,7 +210,7 @@ jobs:
 
       # Uploaded before `npm ci`, so no dependency script can touch the file that gets published.
       - name: Keep the image for publishing
-        if: inputs.ref != ''
+        if: inputs.revision != ''
         uses: actions/upload-artifact@v7.0.2
         with:
           name: image

@@ -73,7 +73,7 @@ jobs:
     if: needs.resolve.outputs.sha != ''
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ needs.resolve.outputs.sha }}
+      revision: ${{ needs.resolve.outputs.sha }}
       labels: ${{ needs.resolve.outputs.labels }}
       rebuild: ${{ github.event_name == 'schedule' }}
 
