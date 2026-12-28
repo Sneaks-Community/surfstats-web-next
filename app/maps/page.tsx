@@ -108,7 +108,11 @@ export default async function MapsPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-text">Maps</h1>
-            <p className="text-text-muted">Browse {total.toLocaleString()} surf maps</p>
+            <p className="text-text-muted">
+              {total === allMetadata.size
+                ? `Browse ${total.toLocaleString()} surf maps`
+                : `${total.toLocaleString()} of ${allMetadata.size.toLocaleString()} surf maps ${total === 1 ? 'matches' : 'match'}`}
+            </p>
           </div>
         </div>
 

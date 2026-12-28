@@ -278,6 +278,25 @@ test.describe('map leaderboard', () => {
   });
 });
 
+test.describe('counts', () => {
+  for (const [path, text] of [
+    ['/players', 'Browse and search all 70 ranked players'],
+    ['/players?q=surfer07', '1 player matches “surfer07”'],
+    ['/players?q=player', /^\d+ players match “player”$/],
+    ['/players?q=50%25', '0 players match “50%”'],
+    ['/maps', 'Browse 2 surf maps'],
+    ['/maps?q=other', '1 of 2 surf maps matches'],
+    ['/maps?q=zzzz', '0 of 2 surf maps match'],
+    ['/search?q=player', 'Top 10'],
+    ['/search?q=surfer07', '1 result'],
+  ] as const) {
+    test(`${path} reads "${String(text)}"`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole('main').getByText(text, { exact: true }).first()).toBeVisible();
+    });
+  }
+});
+
 test.describe('charts', () => {
   for (const path of ['/maps/surf_fixture', '/players/STEAM_1:0:10000', '/players/countries']) {
     test(`each chart on ${path} describes its data, not just its title`, async ({ page }) => {

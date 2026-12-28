@@ -17,6 +17,12 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+// Rows per column; `searchPlayersFromCache` returns at most this many too.
+const MAX_RESULTS = 10;
+
+/** A full column may be hiding more matches, so it isn't given as a total. */
+const resultCount = (n: number) => (n === MAX_RESULTS ? `Top ${n}` : `${n} ${n === 1 ? 'result' : 'results'}`);
+
 export default async function SearchPage({
   searchParams,
 }: {
@@ -34,7 +40,7 @@ export default async function SearchPage({
   // instead of reading as "no players found".
   if (query.length >= MIN_SEARCH_LENGTH) {
     players = await searchPlayersFromCache(query);
-    maps = await searchMaps(query, 10);
+    maps = await searchMaps(query, MAX_RESULTS);
     logger.debug(`[Search] Results for "${query}": ${players.length} players, ${maps.length} maps (cached)`);
   }
 
@@ -47,7 +53,7 @@ export default async function SearchPage({
           <Users className="h-5 w-5 text-primary" />
           Players
         </h2>
-        <span className="text-sm text-text-placeholder">{players.length} {players.length === 1 ? 'result' : 'results'}</span>
+        <span className="text-sm text-text-placeholder">{resultCount(players.length)}</span>
       </div>
       
       {players.length > 0 ? (
@@ -80,7 +86,7 @@ export default async function SearchPage({
         </div>
       )}
       
-      {players.length === 10 && (
+      {players.length === MAX_RESULTS && (
         <div className="text-center">
           <Link href={`/players?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
             View all player results &rarr;
@@ -97,7 +103,7 @@ export default async function SearchPage({
           <MapIcon className="h-5 w-5 text-primary" />
           Maps
         </h2>
-        <span className="text-sm text-text-placeholder">{maps.length} {maps.length === 1 ? 'result' : 'results'}</span>
+        <span className="text-sm text-text-placeholder">{resultCount(maps.length)}</span>
       </div>
       
       {maps.length > 0 ? (
@@ -135,7 +141,7 @@ export default async function SearchPage({
         </div>
       )}
       
-      {maps.length === 10 && (
+      {maps.length === MAX_RESULTS && (
         <div className="text-center">
           <Link href={`/maps?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
             View all map results &rarr;
