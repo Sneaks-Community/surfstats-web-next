@@ -49,8 +49,9 @@ export async function fetchServersFromGame(): Promise<ServerStatus[]> {
             type: 'csgo',
             host: config.ip,
             port: config.port,
-            maxAttempts: 1,
-            socketTimeout: 2000,
+            // UDP packets get lost: two rounds, in which GameDig tries the port two or three times each.
+            maxRetries: 2,
+            socketTimeout: 1000,
           });
 
           const duration = Date.now() - serverStart;

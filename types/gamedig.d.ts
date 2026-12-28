@@ -3,7 +3,7 @@ declare module 'gamedig' {
     type: string;
     host: string;
     port: number;
-    maxAttempts?: number;
+    maxRetries?: number;
     socketTimeout?: number;
   }
 
