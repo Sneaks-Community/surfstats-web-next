@@ -94,11 +94,13 @@ export default function CompletionBreakdownChart({ counts }: CompletionBreakdown
     [total, chartTheme]
   );
 
+  const summary = `Completion Breakdown: ${counts.maps.toLocaleString()} maps, ${counts.bonuses.toLocaleString()} bonuses and ${counts.stages.toLocaleString()} stages.`;
+
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Completion Breakdown</h3>
       <div className="flex-1 min-h-[200px] relative">
-        <Doughnut data={chartData} options={options} aria-label="Completion Breakdown" />
+        <Doughnut data={chartData} options={options} aria-label={summary} />
         {/* Center total, over the doughnut hole */}
         <div
           className={`absolute inset-0 flex flex-col items-center justify-center pointer-events-none -translate-y-[10%] transition-opacity duration-150 ${

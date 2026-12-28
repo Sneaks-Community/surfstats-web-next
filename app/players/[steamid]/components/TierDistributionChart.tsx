@@ -90,6 +90,7 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
           usePointStyle: true,
           boxWidth: 8,
           boxHeight: 8,
+          color: chartTheme.textMuted,
           font: {
             size: 12,
           },
@@ -150,6 +151,10 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
     return <ChartEmptyState title="Tier Distribution" message="No completions" />;
   }
 
+  const summary = summaryInfo
+    ? `Tier Distribution: ${summaryInfo.totalLinear} linear and ${summaryInfo.totalStaged} staged maps completed, most of them tier ${summaryInfo.bestTier}.`
+    : undefined;
+
   return (
     <div className="bg-surface border border-border rounded-xl p-2 h-full flex flex-col">
       <div className="flex items-center justify-between mb-2 px-1">
@@ -162,7 +167,7 @@ export default function TierDistributionChart({ data }: TierDistributionChartPro
         )}
       </div>
       <div className="flex-1 min-h-[200px]">
-        <Radar data={chartData} options={options} aria-label="Tier Distribution" />
+        <Radar data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

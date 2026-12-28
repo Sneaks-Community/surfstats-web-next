@@ -13,6 +13,7 @@ import {
 import type { Feature, FeatureCollection } from 'geojson';
 import worldData from 'world-atlas/countries-110m.json';
 import ChartEmptyState from '@/components/ChartEmptyState';
+import { chartTooltip, useChartTheme } from '@/hooks/useChartTheme';
 
 ChartJS.register(ChoroplethController, GeoFeature, ColorScale, ProjectionScale, Tooltip);
 
@@ -47,6 +48,7 @@ const worldFeatures: Feature[] = (
 /** Players-per-country choropleth on a single-hue sequential ramp from the theme primary, with an
  * HTML legend. TopCountriesList beside it is its accessible table view. */
 export default function WorldReachChart({ data }: WorldReachChartProps) {
+  const chartTheme = useChartTheme();
   // Recompute themed colors whenever the <html> class (theme) changes.
   const [themeVersion, setThemeVersion] = useState(0);
   useEffect(() => {
@@ -159,16 +161,8 @@ export default function WorldReachChart({ data }: WorldReachChartProps) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: 'rgba(30, 41, 59, 0.95)',
-          titleColor: '#f8fafc',
-          bodyColor: '#e2e8f0',
-          borderColor: 'rgba(148, 163, 184, 0.5)',
-          borderWidth: 1,
-          cornerRadius: 8,
-          padding: 12,
+          ...chartTooltip(chartTheme),
           displayColors: false,
-          titleFont: { size: 13, weight: 'bold' as const },
-          bodyFont: { size: 12 },
           callbacks: {
             title: (items) => meta[items[0].dataIndex].name,
             label: (item) => {
@@ -184,7 +178,7 @@ export default function WorldReachChart({ data }: WorldReachChartProps) {
         color: { axis: 'x', display: false },
       },
     }),
-    [meta]
+    [meta, chartTheme]
   );
 
   if (data.length === 0) {
@@ -192,13 +186,15 @@ export default function WorldReachChart({ data }: WorldReachChartProps) {
   }
 
   const hasBuckets = thresholds.length > 0;
+  const top = data.reduce((max, d) => (d.players > max.players ? d : max));
+  const summary = `Players by Country: ${data.length} countries, led by ${top.name} with ${top.players.toLocaleString()} players.`;
 
   return (
     <div className="flex flex-col">
       {/* Fixed height: a responsive, maintainAspectRatio:false canvas in an unsized flex-1/h-full
           parent feeds back on itself and grows without bound. */}
       <div className="relative w-full h-[300px] sm:h-[420px]">
-        <Chart type="choropleth" data={chartData} options={options} aria-label="Players by Country" />
+        <Chart type="choropleth" data={chartData} options={options} aria-label={summary} />
       </div>
       {hasBuckets && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">

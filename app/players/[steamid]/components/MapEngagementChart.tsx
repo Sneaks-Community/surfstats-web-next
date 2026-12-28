@@ -94,11 +94,15 @@ export default function MapEngagementChart({ data }: MapEngagementChartProps) {
     [avgByMap, chartTheme]
   );
 
+  // Most-played first.
+  const [top] = data;
+  const summary = `Map Engagement: hours against sessions on the ${data.length} most-played maps, led by ${top.map} with ${top.hours.toFixed(1)} hours over ${top.sessions} sessions.`;
+
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Map Engagement</h3>
       <div className="flex-1 min-h-[200px]">
-        <Bubble data={chartData} options={options} aria-label="Map Engagement" />
+        <Bubble data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

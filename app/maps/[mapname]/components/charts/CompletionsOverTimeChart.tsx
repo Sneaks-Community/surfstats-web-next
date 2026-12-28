@@ -42,7 +42,8 @@ interface CompletionsOverTimeChartProps {
   bonusData: BonusTimeSeriesData;
 }
 
-const BONUS_HUES = [280, 320, 160, 45, 200, 30, 220, 10, 180, 260];
+// None near 217, the map line's blue.
+const BONUS_HUES = [280, 320, 160, 45, 200, 30, 90, 10, 180, 260];
 
 /** A distinct color per bonus series; `alpha` sets its opacity. */
 const bonusColor = (i: number, alpha = 1): string =>
@@ -117,7 +118,7 @@ export default function CompletionsOverTimeChart({ data, bonusData }: Completion
       });
 
       datasets.push({
-        label: `Bonus ${bonus}`,
+        label: `B${bonus}`,
         data: alignedData,
         borderColor: bonusColor(index),
         backgroundColor: bonusColor(index, 0.1),
@@ -162,16 +163,7 @@ export default function CompletionsOverTimeChart({ data, bonusData }: Completion
               return formatDate(date);
             },
             label: (context) => {
-              const label = context.dataset.label || '';
-              const count = context.parsed.y ?? 0;
-              
-              if (label === 'Map') {
-                return `Map: ${count.toLocaleString()}`;
-              } else if (label.startsWith('Bonus ')) {
-                const bonusNum = label.replace('Bonus ', '');
-                return `B ${bonusNum}: ${count.toLocaleString()}`;
-              }
-              return `${label}: ${count.toLocaleString()}`;
+              return `${context.dataset.label}: ${(context.parsed.y ?? 0).toLocaleString()}`;
             },
           },
         },
@@ -254,11 +246,14 @@ export default function CompletionsOverTimeChart({ data, bonusData }: Completion
     return <ChartEmptyState title="Completions Over Time" message="No completion data available" />;
   }
 
+  const mapPeak = safeData.reduce((max, d) => (d.count > max.count ? d : max));
+  const summary = `Completions Over Time: monthly from ${formatDate(labels[0])} to ${formatDate(labels[labels.length - 1])}, the map peaking at ${mapPeak.count.toLocaleString()} in ${formatDate(mapPeak.date)}.`;
+
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Completions Over Time</h3>
       <div className="flex-1 min-h-[200px]">
-        <Line data={chartData} options={options} aria-label="Completions Over Time" />
+        <Line data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

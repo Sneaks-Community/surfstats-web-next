@@ -98,7 +98,7 @@ export default function CheckpointTimesChart({ data, wrData, finishTime, isStage
           backgroundColor: 'rgba(139, 92, 246, 0.3)',
           fill: true,
           tension: 0,
-          pointRadius: 4,
+          pointRadius: labels.length > 30 ? 0 : 4,
           pointHoverRadius: 6,
           pointBackgroundColor: '#8b5cf6',
           pointBorderColor: '#fff',
@@ -111,7 +111,7 @@ export default function CheckpointTimesChart({ data, wrData, finishTime, isStage
           backgroundColor: 'rgba(16, 185, 129, 0.3)',
           fill: false,
           tension: 0,
-          pointRadius: 5,
+          pointRadius: labels.length > 30 ? 0 : 5,
           pointHoverRadius: 7,
           pointBackgroundColor: '#10b981',
           pointBorderColor: '#fff',
@@ -218,11 +218,18 @@ export default function CheckpointTimesChart({ data, wrData, finishTime, isStage
     );
   }
 
+  const { avgTime, wrTime } = safeFinishTime;
+  const summary = [
+    `Checkpoint Times: ${safeData.length} ${isStageMap ? 'stages' : 'checkpoints'}`,
+    avgTime !== null && `average finish ${formatTime(avgTime)}`,
+    wrTime !== null && `WR ${formatTime(wrTime)}`,
+  ].filter(Boolean).join(', ') + '.';
+
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Checkpoint Times</h3>
       <div className="flex-1 min-h-[200px]">
-        <Line data={chartData} options={options} aria-label="Checkpoint Times" />
+        <Line data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

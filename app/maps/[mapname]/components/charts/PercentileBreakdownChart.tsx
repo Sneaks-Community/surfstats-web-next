@@ -142,11 +142,16 @@ export default function PercentileBreakdownChart({ data }: PercentileBreakdownCh
     return <ChartEmptyState title="Completion Time Percentiles" message="No completion data available" />;
   }
 
+  const summary = `Completion Time Percentiles: ${DATA_KEYS.map((key, i) => {
+    const time = data?.[key] ?? null;
+    return `${LABELS[i]} ${time === null ? 'unknown' : formatTime(time)}`;
+  }).join(', ')}.`;
+
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Completion Time Percentiles</h3>
       <div className="flex-1 min-h-[200px]">
-        <Bar data={chartData} options={options} aria-label="Completion Time Percentiles" />
+        <Bar data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

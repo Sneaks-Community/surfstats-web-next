@@ -298,7 +298,8 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
     const secondHalf = aggregatedData.slice(midPoint);
     const firstHalfAvg = firstHalf.reduce((sum, d) => sum + d.avgWR, 0) / firstHalf.length;
     const secondHalfAvg = secondHalf.reduce((sum, d) => sum + d.avgWR, 0) / secondHalf.length;
-    const trend = secondHalfAvg - firstHalfAvg;
+    // One period has no earlier half to compare with.
+    const trend = firstHalf.length > 0 ? secondHalfAvg - firstHalfAvg : null;
     
     return { avgWR, bestWR, worstWR, latestWR, trend, total: aggregatedData.length };
   }, [aggregatedData]);
@@ -306,6 +307,14 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
   if (chartData === null) {
     return <ChartEmptyState title="Completion Percentile" message="No completions" />;
   }
+
+  const summary = summaryStats
+    ? `Completion Percentile: ${summaryStats.avgWR.toFixed(1)}% of WR pace on average, ${summaryStats.bestWR.toFixed(1)}% at best${
+        summaryStats.trend === null
+          ? ''
+          : `, ${summaryStats.trend >= 0 ? 'up' : 'down'} ${Math.abs(summaryStats.trend).toFixed(1)}% in the later half`
+      }.`
+    : undefined;
 
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
@@ -315,14 +324,16 @@ export default function CompletionPercentileChart({ data }: CompletionPercentile
           <div className="flex items-center gap-3 text-xs text-text-muted">
             <span>Avg: <span className="text-text font-medium">{summaryStats.avgWR.toFixed(1)}%</span></span>
             <span>Best: <span className="text-text font-medium">{summaryStats.bestWR.toFixed(1)}%</span></span>
-            <span>Trend: <span className={`font-medium ${summaryStats.trend >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
-              {summaryStats.trend >= 0 ? '↑' : '↓'} {Math.abs(summaryStats.trend).toFixed(1)}%
-            </span></span>
+            {summaryStats.trend !== null && (
+              <span>Trend: <span className={`font-medium ${summaryStats.trend >= 0 ? 'text-green-800 dark:text-green-400' : 'text-red-800 dark:text-red-400'}`}>
+                {summaryStats.trend >= 0 ? '↑' : '↓'} {Math.abs(summaryStats.trend).toFixed(1)}%
+              </span></span>
+            )}
           </div>
         )}
       </div>
       <div className="flex-1 min-h-[200px]">
-        <Line data={chartData} options={options} aria-label="Completion Percentile" />
+        <Line data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

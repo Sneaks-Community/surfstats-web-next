@@ -68,13 +68,13 @@ const bucketLabel = (index: number, gran: Granularity): string => {
 
 export default function CareerTimelineChart({ data }: CareerTimelineChartProps) {
   const chartTheme = useChartTheme();
-  const { chartData, options } = useMemo(() => {
+  const { chartData, options, summary } = useMemo(() => {
     const dated = data
       .map((d) => ({ tier: d.tier, date: new Date(d.date) }))
       .filter((d) => !isNaN(d.date.getTime()))
       .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-    if (dated.length === 0) return { chartData: null, options: null };
+    if (dated.length === 0) return { chartData: null, options: null, summary: undefined };
 
     const earliest = dated[0].date;
     const latest = dated[dated.length - 1].date;
@@ -158,7 +158,11 @@ export default function CareerTimelineChart({ data }: CareerTimelineChartProps) 
       },
     };
 
-    return { chartData, options };
+    const totals = labels.map((_, i) => tiers.reduce((sum, t) => sum + (counts.get(t)?.[i] ?? 0), 0));
+    const most = Math.max(...totals);
+    const summary = `Career Timeline: ${dated.length} map completions from ${bucketLabel(bucketIndex(earliest, gran), gran)} to ${labels[labels.length - 1]}, most in ${labels[totals.indexOf(most)]} (${most}).`;
+
+    return { chartData, options, summary };
   }, [data, chartTheme]);
 
   if (!chartData) {
@@ -169,7 +173,7 @@ export default function CareerTimelineChart({ data }: CareerTimelineChartProps) 
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Career Timeline</h3>
       <div className="flex-1 min-h-[200px]">
-        <Bar data={chartData} options={options} aria-label="Career Timeline" />
+        <Bar data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

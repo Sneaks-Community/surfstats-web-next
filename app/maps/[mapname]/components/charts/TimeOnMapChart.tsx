@@ -155,11 +155,14 @@ export default function TimeOnMapChart({ data }: TimeOnMapChartProps) {
     return <ChartEmptyState title="Time on Map" message="No time data available" />;
   }
 
+  const last = safeData[safeData.length - 1];
+  const summary = `Time on Map: ${formatHoursDetailed(last.totalDuration)} in total by ${formatDate(last.date)}, since ${formatDate(safeData[0].date)}.`;
+
   return (
     <div className="bg-surface border border-border rounded-xl p-4 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-text mb-2">Time on Map</h3>
       <div className="flex-1 min-h-[200px]">
-        <Line data={chartData} options={options} aria-label="Time on Map" />
+        <Line data={chartData} options={options} aria-label={summary} />
       </div>
     </div>
   );

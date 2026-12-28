@@ -222,6 +222,22 @@ test.describe('map leaderboard', () => {
   });
 });
 
+test.describe('charts', () => {
+  for (const path of ['/maps/surf_fixture', '/players/STEAM_1:0:10000', '/players/countries']) {
+    test(`each chart on ${path} describes its data, not just its title`, async ({ page }) => {
+      await page.goto(path);
+      const charts = page.locator('main canvas');
+      await expect(charts.first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      for (const chart of await charts.all()) {
+        await expect(chart).toHaveRole('img');
+        await expect(chart).toHaveAccessibleName(/^[A-Z][^:]+: .*\d.*\.$/);
+        await expect(chart).not.toHaveAccessibleName(/NaN|undefined|null|Invalid/);
+      }
+    });
+  }
+});
+
 test.describe('players list', () => {
   // Six players share 4100 points across the page 1/2 boundary: one rank on both pages.
   test('keeps a tie on one rank across the page boundary', async ({ page }) => {

@@ -171,7 +171,7 @@ export default function PlayerProfileContent({
           
           <div className={`grid grid-cols-2 gap-2 ${hasPlaytime ? 'lg:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_2fr]' : 'xl:grid-cols-[1fr_1fr_2fr]'}`}>
             <StatTile icon={MapIcon} value={counts.maps} label="Maps Completed" accent="secondary" />
-            <StatTile icon={Star} value={player.points} label="Points" accent="primary" />
+            <StatTile icon={Star} value={player.points} label="Points" detail="From runs and ranks" accent="primary" />
             {hasPlaytime && (
               // Spans the row while tiles sit two-up, so the third tile isn't left alone.
               <div className="col-span-2 lg:col-span-1 grid">

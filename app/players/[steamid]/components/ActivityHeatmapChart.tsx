@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import ChartEmptyState from '@/components/ChartEmptyState';
 import { HEATMAP_MAX_SESSIONS } from '@/lib/utils';
 import { useDisplayTz } from '@/lib/ClientConfigContext';
@@ -26,23 +26,20 @@ const formatHour = (hour: number): string => {
   return `${hour - 12}pm`;
 };
 
-/** Blue (low) to red (high) diverging palette, by count relative to maxCount. */
-const getCellColor = (count: number, maxCount: number): string => {
-  if (maxCount === 0 || count === 0) return 'rgba(219, 234, 254, 0.3)'; // blue-50 very light
-  
-  const intensity = count / maxCount;
-  
-  if (intensity < 0.1) return 'rgba(219, 234, 254, 0.5)';   // blue-50
-  if (intensity < 0.2) return 'rgba(191, 219, 254, 0.6)';   // blue-100
-  if (intensity < 0.3) return 'rgba(147, 197, 253, 0.7)';   // blue-200
-  if (intensity < 0.4) return 'rgba(96, 165, 250, 0.75)';   // blue-300
-  if (intensity < 0.5) return 'rgba(59, 130, 246, 0.8)';    // blue-500
-  if (intensity < 0.6) return 'rgba(236, 72, 153, 0.6)';    // pink-500
-  if (intensity < 0.7) return 'rgba(236, 72, 153, 0.75)';   // pink-500
-  if (intensity < 0.8) return 'rgba(239, 68, 68, 0.7)';     // red-500
-  if (intensity < 0.9) return 'rgba(239, 68, 68, 0.85)';    // red-500
-  return 'rgba(185, 28, 28, 0.95)';                          // red-700
-};
+// Cold to hot, each step darker than the last on light and brighter on dark, so the order
+// survives without the hue.
+const RAMP = [
+  'bg-blue-200 dark:bg-blue-400/30',
+  'bg-blue-400/60 dark:bg-blue-400/65',
+  'bg-pink-400/70 dark:bg-pink-400/65',
+  'bg-red-500/75 dark:bg-red-500/90',
+  'bg-red-700/95 dark:bg-red-400',
+];
+const EMPTY = 'bg-surface-hover';
+
+/** Five equal steps up to the busiest hour. */
+const getCellClass = (count: number, maxCount: number): string =>
+  count === 0 ? EMPTY : RAMP[Math.ceil((count / maxCount) * RAMP.length) - 1];
 
 export default function ActivityHeatmapChart({ data }: ActivityHeatmapChartProps) {
   const displayTz = useDisplayTz();
@@ -69,7 +66,7 @@ export default function ActivityHeatmapChart({ data }: ActivityHeatmapChartProps
       day: DAY_NAMES[peak.dayOfWeek],
       dayFull: DAY_FULL_NAMES[peak.dayOfWeek],
       hour: formatHour(peak.hour),
-      count: peak.count,
+      count: `${peak.count.toLocaleString()} ${peak.count === 1 ? 'session' : 'sessions'}`,
     };
   }, [safeData]);
 
@@ -94,56 +91,41 @@ export default function ActivityHeatmapChart({ data }: ActivityHeatmapChartProps
         )}
       </div>
 
-      <div className="flex-1 min-h-[200px]">
-        <div className="flex" style={{ height: 'calc(100% - 30px)' }}>
-          {/* Day labels, aligned with the heatmap rows */}
-          <div className="flex flex-col pr-2">
-            {DAY_NAMES.map((day) => (
-              <div
-                key={day}
-                className="text-xs text-text-muted flex items-center justify-end flex-1"
-              >
-                {day}
-              </div>
+      <div
+        role="img"
+        aria-label={`Activity Heatmap: sessions by weekday and hour, busiest on ${peakTime?.dayFull} at ${peakTime?.hour} with ${peakTime?.count}.`}
+        className="flex-1 min-h-[150px] grid grid-cols-[auto_repeat(24,minmax(0,1fr))] grid-rows-[auto_repeat(7,minmax(0,1fr))] gap-px text-xs text-text-muted"
+      >
+        <span />
+        {/* Every third hour over the cell it names; every sixth on phones, where they would touch. */}
+        {Array.from({ length: 8 }, (_, i) => (
+          <span key={i} className={`col-span-3 pb-0.5 ${i % 2 === 1 ? 'max-sm:invisible' : ''}`}>{formatHour(i * 3)}</span>
+        ))}
+        {heatmapGrid.grid.map((hours, day) => (
+          <Fragment key={day}>
+            <span className="flex items-center justify-end pr-2">{DAY_NAMES[day]}</span>
+            {hours.map((count, hour) => (
+              <span
+                key={hour}
+                title={`${DAY_FULL_NAMES[day]} ${formatHour(hour)}: ${count} ${count === 1 ? 'session' : 'sessions'}`}
+                className={`transition-opacity hover:opacity-80 ${getCellClass(count, heatmapGrid.maxCount)}`}
+              />
             ))}
-          </div>
-          
-          <div className="flex-1 flex flex-col">
-            <div className="flex mb-1">
-              {Array.from({ length: 24 }, (_, i) => (
-                <div
-                  key={i}
-                  className="flex-1 text-[10px] text-text-muted text-center"
-                >
-                  {i % 2 === 0 ? formatHour(i) : ''}
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col flex-1">
-              {Array.from({ length: 7 }, (_, day) => (
-                <div key={day} className="flex flex-1">
-                  {Array.from({ length: 24 }, (_, hour) => {
-                    const count = heatmapGrid.grid[day][hour];
-                    const label = `${DAY_FULL_NAMES[day]} ${formatHour(hour)}: ${count} ${count === 1 ? 'connection' : 'connections'}`;
-                    return (
-                      <div
-                        key={hour}
-                        role="img"
-                        title={label}
-                        aria-label={label}
-                        className="flex-1 transition-opacity hover:opacity-80 cursor-default"
-                        style={{
-                          backgroundColor: getCellColor(count, heatmapGrid.maxCount),
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        
+          </Fragment>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center justify-end gap-x-3 whitespace-nowrap text-xs text-text-muted" aria-hidden>
+        <span className="flex items-center gap-2">
+          <span className={`h-3 w-3 ${EMPTY}`} />
+          None
+        </span>
+        <span className="flex items-center gap-2">
+          Fewer
+          <span className="flex gap-px">
+            {RAMP.map((step) => <span key={step} className={`h-3 w-3 ${step}`} />)}
+          </span>
+          {heatmapGrid.maxCount.toLocaleString()} sessions
+        </span>
       </div>
     </div>
   );
