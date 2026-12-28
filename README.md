@@ -127,7 +127,7 @@ Rate limiting uses [`rate-limiter-flexible`](https://github.com/animir/node-rate
 | `DB_CONNECTION_LIMIT` | No | `20` | Max pool connections. |
 | `DB_QUEUE_LIMIT` | No | `100` | Max queued connection requests; `0` = unlimited. |
 | `DB_CONNECT_TIMEOUT_MS` | No | `5000` | Initial connection timeout in ms, for both databases. |
-| `DB_STATEMENT_TIMEOUT_MS` | No | `8000` | Server-side cap per statement (`max_statement_time` on MariaDB, `max_execution_time` on MySQL); `0` disables. Also bounds the [expensive-query queue](lib/db-semaphore.ts), where a waiter sits behind at most two of these. |
+| `DB_STATEMENT_TIMEOUT_MS` | No | `8000` | Server-side cap per statement (`max_statement_time` on MariaDB, `max_execution_time` on MySQL); `0` disables. The app stops waiting 2 seconds after it (30 seconds when disabled), answers 503 and replaces the connection. Also bounds the [expensive-query queue](lib/db-semaphore.ts), where a waiter sits behind at most two of these. |
 | `PLAYERS_LIST_WARM_PAGES` | No | `10` | Leading players-list pages kept cache-hot. |
 | `PLAYERS_LIST_WARM_INTERVAL_MS` | No | `300000` | How often to refresh them, in ms. |
 

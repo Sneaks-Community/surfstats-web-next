@@ -5,9 +5,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DB_HOST, DB_PORT, ROOT_PASSWORD } from './env';
 import { MAP } from './fixtures';
 
-/** A TCP relay in front of the database, so a test can cut every connection and restore it. */
+/** A TCP relay in front of the database, so a test can cut or silence every open connection. */
 function createRelay() {
   const sockets = new Set<net.Socket>();
+  const pairs: Array<{ client: net.Socket; upstream: net.Socket }> = [];
+  let sent = '';
   let server: net.Server | null = null;
   let port = 0;
 
@@ -19,6 +21,8 @@ function createRelay() {
         socket.on('close', () => sockets.delete(socket));
         socket.on('error', () => socket.destroy());
       }
+      pairs.push({ client, upstream });
+      client.on('data', (chunk) => { sent += chunk.toString('latin1'); });
       client.pipe(upstream).pipe(client);
     });
     server = created;
@@ -35,13 +39,21 @@ function createRelay() {
     for (const socket of sockets) socket.destroy();
   });
 
-  return { listen, cut };
+  /** Holds back the database's replies on the connections open now; later ones work. */
+  const silence = () => {
+    for (const { client, upstream } of pairs) upstream.unpipe(client);
+  };
+
+  return { listen, cut, silence, hasSent: (text: string) => sent.includes(text) };
 }
 
 const relay = createRelay();
 const port = await relay.listen();
 vi.stubEnv('MYSQL_HOST', '127.0.0.1');
 vi.stubEnv('MYSQL_PORT', String(port));
+// One connection, so a stuck one leaves none; the client deadline is 2 s past the statement timeout.
+vi.stubEnv('DB_CONNECTION_LIMIT', '1');
+vi.stubEnv('DB_STATEMENT_TIMEOUT_MS', '1000');
 
 const { getLeaderboardRecordsFromCache } = await import('../../lib/map-records-cache');
 const { getPlayersFromCache } = await import('../../lib/player-cache');
@@ -50,9 +62,14 @@ const { getEnv } = await import('../../lib/env');
 const { default: pool } = await import('../../lib/db');
 
 afterAll(async () => {
-  await pool.end();
   await relay.cut();
+  await pool.end();
 });
+
+const connectionId = async () => {
+  const [[{ id }]] = await pool.query<Array<{ id: number } & RowDataPacket>>('SELECT CONNECTION_ID() AS id');
+  return id;
+};
 
 describe('database outage and recovery', () => {
   beforeAll(async () => {
@@ -95,5 +112,41 @@ describe('statement timeout', () => {
     );
 
     expect(Number(row.value)).toBe(version.includes('MariaDB') ? ms / 1000 : ms);
+  });
+
+  it('ends an over-long statement and keeps its connection', async () => {
+    const before = await connectionId();
+    const crossJoin = ['a', 'b', 'c', 'd', 'e', 'f'].map((alias) => `ck_playerrank ${alias}`).join(', ');
+    const error = await pool.query(`SELECT COUNT(*) FROM ${crossJoin} WHERE a.points + f.points > RAND()`)
+      .then(() => null, (e: unknown) => e);
+
+    expect(isTransientError(error)).toBe(true);
+    expect(await connectionId()).toBe(before);
+  });
+});
+
+// A firewall that drops an idle connection, or a stalled server, answers nothing and closes nothing.
+describe('silent connection', () => {
+  it('fails at the deadline, never sends the query still waiting, and serves on a new connection', async () => {
+    const before = await connectionId();
+    relay.silence();
+    const fail = (sql: string) => pool.query(sql).then(() => null, (e: unknown) => e);
+    const errors = await Promise.all([fail("SELECT 'in flight'"), fail("SELECT 'still waiting'")]);
+
+    expect(errors.map(isTransientError)).toEqual([true, true]);
+    expect(await connectionId()).not.toBe(before);
+    expect(relay.hasSent('in flight')).toBe(true);
+    expect(relay.hasSent('still waiting')).toBe(false);
+  });
+
+  it('hands the replacement to a waiting query that has time left', async () => {
+    await connectionId();
+    relay.silence();
+    const stuck = pool.query('SELECT 1').then(() => null, (e: unknown) => e);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    const [[row]] = await pool.query<Array<{ ok: number } & RowDataPacket>>('SELECT 1 AS ok');
+    expect(row.ok).toBe(1);
+    expect(isTransientError(await stuck)).toBe(true);
   });
 });

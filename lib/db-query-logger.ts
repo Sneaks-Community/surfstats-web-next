@@ -1,7 +1,7 @@
 import 'server-only';
 import type mysql from 'mysql2/promise';
 import logger from './logger';
-import { withTimeout } from './timeout';
+import { withPoolConnection } from './timeout';
 import { getEnv } from './env';
 import { getErrorCode, getErrorMessage } from './errors';
 
@@ -16,8 +16,8 @@ export interface DbQueryLoggerOptions {
 const WRAPPED = Symbol.for('surfstats.queryLoggerWrapped');
 
 /**
- * Wraps `query` and `execute`: every query logs at debug, slow ones also at warn, and each gets
- * a client deadline. Idempotent (see WRAPPED). Query parameters are never logged.
+ * Replaces `query` and `execute`: every query logs at debug, slow ones also at warn, and each gets
+ * a client deadline ({@link withPoolConnection}). Idempotent (see WRAPPED). Query parameters are never logged.
  */
 export function wrapPoolQuery(
   pool: mysql.Pool,
@@ -40,9 +40,6 @@ export function wrapPoolQuery(
   // logging for prepared-statement call sites.
   for (const method of ['query', 'execute'] as const) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const original = pool[method].bind(pool) as any;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (pool as any)[method] = async (...args: any[]) => {
       const queryPreview = typeof args[0] === 'string'
         ? args[0].substring(0, 600) + (args[0].length > 600 ? '...' : '')
@@ -50,7 +47,11 @@ export function wrapPoolQuery(
 
       try {
         const startTime = Date.now();
-        const result = await withTimeout(original(...args), deadlineMs, `Query exceeded its ${deadlineMs}ms deadline`);
+        const result = await withPoolConnection(
+          pool, deadlineMs, `Query exceeded its ${deadlineMs}ms deadline`,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (connection) => (connection as any)[method](...args) as Promise<unknown>
+        );
         const duration = Date.now() - startTime;
 
         logger.debug(`[${prefix}] Query executed in ${duration}ms: ${queryPreview}`);

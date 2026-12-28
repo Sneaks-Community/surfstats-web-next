@@ -5,7 +5,7 @@ const logger = { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() };
 vi.mock('../lib/logger', () => ({ default: logger }));
 
 const { parsePageParams, apiError, resolveMapnameParam, resolveSteamIdParam } = await import('../lib/api-utils');
-const { DbBusyError, CacheUnavailableError } = await import('../lib/errors');
+const { DbBusyError, DbDeadlineError, CacheUnavailableError } = await import('../lib/errors');
 
 const params = (qs: string) => new URLSearchParams(qs);
 
@@ -50,6 +50,7 @@ describe('apiError', () => {
   it('maps backpressure and dependency outages to an uncached 503, without logging per request', () => {
     for (const error of [
       new DbBusyError(),
+      new DbDeadlineError('Query exceeded its 10000ms deadline'),
       new CacheUnavailableError(),
       dbError({ code: 'ECONNREFUSED', fatal: true }),
       dbError({ code: 'PROTOCOL_CONNECTION_LOST', fatal: true }),
@@ -65,6 +66,16 @@ describe('apiError', () => {
     // A flood would otherwise write one line per rejection; the semaphore, the
     // cache and the loaders each report the failure themselves.
     expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  // Next gives each bundle its own copy of lib/errors, and the shared pool throws the copy of the
+  // bundle that created it.
+  it('maps a deadline error created by another bundle to 503', async () => {
+    vi.resetModules();
+    const otherBundle = await import('../lib/errors');
+    expect(otherBundle.DbDeadlineError).not.toBe(DbDeadlineError);
+
+    expect(apiError('test', new otherBundle.DbDeadlineError('deadline'), 'boom').status).toBe(503);
   });
 
   // A query bug must stay a 500 rather than hide behind "try again".

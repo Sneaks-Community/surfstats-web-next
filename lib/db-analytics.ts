@@ -1,10 +1,10 @@
 import 'server-only';
-import mysql, { type Pool, type PoolConnection } from 'mysql2/promise';
+import mysql, { type Pool } from 'mysql2/promise';
 import logger from '@/lib/logger';
 import { wrapPoolQuery } from '@/lib/db-query-logger';
 import { getErrorMessage } from './errors';
 import { onShutdown } from './shutdown';
-import { applyStatementTimeout, withTimeout } from './timeout';
+import { applyStatementTimeout, withPoolConnection } from './timeout';
 import { createBackgroundRefresh } from './background-refresh';
 import { getEnv } from './env';
 
@@ -79,32 +79,13 @@ let lastLoggedHealthy: boolean | null = null;
 // run is in flight, so an unbounded probe would freeze the health flag at its last value.
 const PROBE_TIMEOUT_MS = env.DB_CONNECT_TIMEOUT_MS + 2000;
 
-/** Pings within PROBE_TIMEOUT_MS overall; a connection that fails or hangs is destroyed, never pooled. */
-async function pingAnalytics(): Promise<void> {
-  const deadline = Date.now() + PROBE_TIMEOUT_MS;
-  const message = `Health probe timed out after ${PROBE_TIMEOUT_MS}ms`;
-  const acquiring = analyticsPool.getConnection();
-  let connection: PoolConnection;
-  try {
-    connection = await withTimeout(acquiring, PROBE_TIMEOUT_MS, message);
-  } catch (error) {
-    // One that arrives after the deadline would otherwise stay checked out.
-    void acquiring.then((late) => late.destroy(), () => undefined);
-    throw error;
-  }
-  try {
-    await withTimeout(connection.ping(), deadline - Date.now(), message);
-    connection.release();
-  } catch (error) {
-    connection.destroy();
-    throw error;
-  }
-}
-
 // Never throws: a failed probe turns analytics off until a later probe succeeds.
 async function checkAnalyticsConnection(): Promise<void> {
   try {
-    await pingAnalytics();
+    await withPoolConnection(
+      analyticsPool, PROBE_TIMEOUT_MS, `Health probe timed out after ${PROBE_TIMEOUT_MS}ms`,
+      (connection) => connection.ping()
+    );
     globalForAnalytics.__surfstatsAnalyticsHealthy = true;
     if (lastLoggedHealthy !== true) {
       logger.info('[Analytics DB] Database connection is healthy - analytics features enabled');

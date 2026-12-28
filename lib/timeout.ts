@@ -1,10 +1,10 @@
-// `withTimeout` only abandons the promise; the query keeps running on its connection.
-// `applyStatementTimeout` is the server-side kill that frees it.
+// `withPoolConnection` limits how long a caller waits; `applyStatementTimeout` limits how long the
+// server works on a query, whether or not its caller is still waiting.
 
-import type { PoolConnection } from 'mysql2';
-import type { Pool } from 'mysql2/promise';
+import type { PoolConnection as CorePoolConnection } from 'mysql2';
+import type { Pool, PoolConnection } from 'mysql2/promise';
 import logger from './logger';
-import { getErrorMessage } from './errors';
+import { DbDeadlineError, getErrorMessage } from './errors';
 import { getEnv } from './env';
 
 /** Reject after `ms` if `promise` has not settled. Does not cancel its work. */
@@ -32,8 +32,43 @@ export async function withTimeout<T>(
 }
 
 /**
+ * Runs `task` on a pooled connection, with one deadline for getting the connection and the task.
+ * One still busy at the deadline is destroyed, so the pool can open another in its place.
+ * @throws {DbDeadlineError} After `ms`.
+ */
+export function withPoolConnection<T>(
+  pool: Pool,
+  ms: number,
+  message: string,
+  task: (connection: PoolConnection) => Promise<T>
+): Promise<T> {
+  let connection: PoolConnection | undefined;
+  let expired = false;
+
+  const run = async (): Promise<T> => {
+    connection = await pool.getConnection();
+    try {
+      // Nobody is waiting for the answer any more, so leave the connection to the next caller.
+      if (expired) throw new DbDeadlineError(message);
+      return await task(connection);
+    } finally {
+      connection.release(); // no-op once destroyed or lost
+    }
+  };
+
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      expired = true;
+      connection?.destroy();
+      reject(new DbDeadlineError(message));
+    }, ms);
+    run().then(resolve, reject).finally(() => { clearTimeout(timer); });
+  });
+}
+
+/**
  * Server-side cap per statement (`DB_STATEMENT_TIMEOUT_MS`, 0 disables), so a query the client
- * gave up on frees its connection. Also backpressure: a held expensive-query slot stalls its queue.
+ * gave up on stops using the server. Also backpressure: a held expensive-query slot stalls its queue.
  */
 export function applyStatementTimeout(pool: Pool, prefix: string): void {
   const ms = getEnv().DB_STATEMENT_TIMEOUT_MS;
@@ -53,7 +88,7 @@ export function applyStatementTimeout(pool: Pool, prefix: string): void {
   pool.on('connection', (connection) => {
     // The event forwards the callback-style connection, not the promise-wrapped
     // one its typings claim.
-    const core = connection as unknown as PoolConnection & { _isMariaDB?: boolean };
+    const core = connection as unknown as CorePoolConnection & { _isMariaDB?: boolean };
     const conn = core.promise();
     const [first, second] = core._isMariaDB ? [mariaDbSql, mySqlSql] : [mySqlSql, mariaDbSql];
 

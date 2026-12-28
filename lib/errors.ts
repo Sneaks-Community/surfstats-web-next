@@ -48,8 +48,22 @@ export class DbBusyError extends Error {
   }
 }
 
-// Pool queue full, and the statement timeout (MySQL code; MariaDB's 1969 has no mysql2 name).
-const TRANSIENT_DB_CODES = new Set(['POOL_ENQUEUELIMIT', 'ER_QUERY_TIMEOUT']);
+/**
+ * Thrown by `withPoolConnection` when the database has not answered in time. Recognized by `code`:
+ * the shared pool throws it from the bundle that created it, where this class is another copy.
+ */
+export class DbDeadlineError extends Error {
+  readonly code = 'DB_DEADLINE';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'DbDeadlineError';
+  }
+}
+
+// Pool queue full, the client deadline, and the statement timeout (MySQL code; MariaDB's 1969 has
+// no mysql2 name).
+const TRANSIENT_DB_CODES = new Set(['POOL_ENQUEUELIMIT', 'DB_DEADLINE', 'ER_QUERY_TIMEOUT']);
 const MARIADB_STATEMENT_TIMEOUT = 1969;
 
 /**
