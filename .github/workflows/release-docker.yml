@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      tag: ${{ steps.ref.outputs.tag }}
-      version: ${{ steps.ref.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
       sha: ${{ steps.sha.outputs.sha }}
 
     steps:
@@ -36,7 +36,7 @@ jobs:
       # stay released code, just with patched base packages. No release yet
       # leaves tag empty, which skips the build below.
       - name: Resolve release ref
-        id: ref
+        id: release
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           # empty on non-schedule runs = default checkout
-          ref: ${{ steps.ref.outputs.tag }}
+          ref: ${{ steps.release.outputs.tag }}
           persist-credentials: false
 
       - name: Record revision
