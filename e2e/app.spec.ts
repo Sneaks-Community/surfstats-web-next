@@ -56,9 +56,50 @@ test.describe('search', () => {
     await page.getByRole('option', { name: /surf_fixture/ }).click();
     await expect(page).toHaveURL(/\/maps\/surf_fixture$/);
   });
+
+  test('ends the results with a row for all of them, reachable by keyboard', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByRole('combobox', { name: 'Search players or maps' });
+    await box.fill('surf_fix');
+    await expect(page.getByRole('option').last()).toHaveText('All results for “surf_fix”');
+    await box.press('ArrowDown');
+    await box.press('ArrowDown');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/\/search\?q=surf_fix$/);
+  });
+});
+
+test.describe('missing map', () => {
+  test('keeps the 404 status, names the map and links the nearest one', async ({ page }) => {
+    const response = await page.goto('/maps/surf_fixtrue');
+    expect(response?.status()).toBe(404);
+    await expect(page.getByText('There is no map called surf_fixtrue here.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Search maps' })).toHaveValue('surf_fixtrue');
+    await page.locator('main').getByRole('link', { name: /surf_fixture/ }).click();
+    await expect(page.getByRole('heading', { name: 'surf_fixture', level: 1 })).toBeVisible();
+  });
 });
 
 test.describe('maps list', () => {
+  test('sorts from the URL, and Back and the nav link undo a filter', async ({ page }) => {
+    await page.goto('/maps?sort=tier');
+    const sort = page.getByRole('combobox', { name: 'Sort maps' });
+    const search = page.getByRole('textbox', { name: 'Search maps' });
+    await expect(sort).toHaveValue('tier');
+
+    await search.fill('other');
+    await expect(page).toHaveURL(/\?q=other&sort=tier$/);
+    await page.goBack();
+    await expect(search).toHaveValue('');
+    await expect(sort).toHaveValue('tier');
+    await page.waitForTimeout(500); // past the filter debounce, which must not push the filter back
+    await expect(page).toHaveURL(/\/maps\?sort=tier$/);
+
+    await page.getByRole('navigation').first().getByRole('link', { name: 'Maps', exact: true }).click();
+    await expect(sort).toHaveValue('name');
+    await expect(page).toHaveURL(/\/maps$/);
+  });
+
   test('filters by name and by tier', async ({ page }) => {
     await page.goto('/maps');
     const cards = page.locator('main a[href^="/maps/surf_"]');

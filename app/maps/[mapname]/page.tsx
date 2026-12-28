@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { getSteamProfileUrl } from '@/lib/steam';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Skeleton } from '@/components/Skeleton';
-import { Map as MapIcon, Flag, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronRight, ChevronDown, User, type LucideIcon } from 'lucide-react';
+import { Map as MapIcon, Flag, Layers, Target, Download, Trophy, Medal, Award, Timer, Clock, ChevronDown, User, type LucideIcon } from 'lucide-react';
 import Link from '@/components/Link';
 import MapImage from '@/components/MapImage';
 import StatTile from '@/components/StatTile';
@@ -12,6 +12,7 @@ import logger from '@/lib/logger';
 import MapRecordsTabs from './components/MapRecordsTabs';
 import PageTabs from '@/components/PageTabs';
 import TierBadge from '@/components/TierBadge';
+import MapNameList from '@/components/MapNameList';
 import MapChartGrid from './components/charts/MapChartGrid';
 import { findMapNameIgnoringCase, getAllMapMetadataFromCache, getMapMetadataFromCache, type MapMetadata } from '@/lib/map-cache';
 import { getMapChartDataFromCache, getPercentileTimesFromCache } from '@/lib/map-stats-cache';
@@ -118,20 +119,8 @@ function RelatedMapList({ title, icon: Icon, maps }: {
         <h2 className="text-lg font-semibold text-text">{title}</h2>
         <ChevronDown className="ml-auto h-5 w-5 text-text-muted transition-transform group-open/related:rotate-180" />
       </summary>
-      <div className="mt-3 bg-surface border border-border rounded-xl overflow-hidden divide-y divide-border">
-        {maps.map((m) => (
-          <Link
-            key={m.mapname}
-            href={`/maps/${m.mapname}`}
-            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-hover/50 transition-colors group"
-          >
-            <span className="font-medium text-primary group-hover:underline truncate">{m.mapname}</span>
-            <span className="flex items-center gap-3 shrink-0">
-              <TierBadge tier={m.tier} />
-              <ChevronRight className="h-4 w-4 text-text-placeholder group-hover:text-text-muted transition-colors" />
-            </span>
-          </Link>
-        ))}
+      <div className="mt-3">
+        <MapNameList maps={maps} />
       </div>
     </details>
   );

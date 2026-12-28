@@ -19,9 +19,10 @@ vi.mock('../lib/logger', () => ({
   default: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const { getAllMapMetadataFromCache, getMapMetadataFromCache, findMapNameIgnoringCase } = await import(
+const { getAllMapMetadataFromCache, getMapMetadataFromCache, findMapNameIgnoringCase, searchMaps, closestMaps } = await import(
   '../lib/map-cache'
 );
+const { validateSearchQuery } = await import('../lib/validators');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,5 +82,29 @@ describe('findMapNameIgnoringCase', () => {
 
   it('returns null for a name no map matches', async () => {
     expect(await findMapNameIgnoringCase('surf_nope')).toBeNull();
+  });
+});
+
+describe('map name lookups', () => {
+  const names = (maps: Array<{ mapname: string }>) => maps.map((m) => m.mapname);
+
+  beforeEach(() => {
+    query.mockResolvedValue([[
+      { mapname: 'surf_banana', tier: 4, completions: 10 },
+      { mapname: 'surf_beginner', tier: 1, completions: 900 },
+      { mapname: 'surf_beginner2', tier: 2, completions: 950 },
+      { mapname: 'surf_not_beginner', tier: 2, completions: 999 },
+    ]]);
+  });
+
+  it('ranks an exact name, then prefixes, then the rest, most completed first', async () => {
+    expect(names(await searchMaps(validateSearchQuery('surf_beginner'), 5))).toEqual(['surf_beginner', 'surf_beginner2']);
+    expect(names(await searchMaps(validateSearchQuery('beginner'), 5))).toEqual(['surf_beginner', 'surf_beginner2', 'surf_not_beginner']);
+    expect(names(await searchMaps(validateSearchQuery('surf_b'), 2))).toEqual(['surf_beginner2', 'surf_beginner']);
+  });
+
+  it('suggests near names for a typo, nearest first, and nothing for an unrelated name', async () => {
+    expect(names(await closestMaps('surf_beginer', 5))).toEqual(['surf_beginner', 'surf_beginner2']);
+    expect(await closestMaps('surf_zzzzzz', 5)).toEqual([]);
   });
 });

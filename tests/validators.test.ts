@@ -59,7 +59,14 @@ describe('validateSearchQuery', () => {
     expect(validateSearchQuery(undefined)).toBe('');
     expect(validateSearchQuery('')).toBe('');
     expect(validateSearchQuery('a'.repeat(101))).toBe('');
-    expect(validateSearchQuery('café')).toBe('');
+  });
+
+  it('keeps every script and emoji, but refuses control characters and broken surrogates', () => {
+    for (const name of ['café', 'им cinder', 'مريض نفسي', '小明明', 'a😀b']) {
+      expect(validateSearchQuery(name)).toBe(name);
+    }
+    expect(validateSearchQuery('a\u0000bc')).toBe('');
+    expect(validateSearchQuery('abc\ud83d')).toBe('');
   });
 
   // The warmer writes playersListKey(page, ''); the read path writes

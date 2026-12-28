@@ -136,6 +136,50 @@ export function relatedMaps<T extends RelatedMapFields>(all: readonly T[], map: 
   };
 }
 
+const bareMapName = (name: string): string => name.toLowerCase().replace(/^surf_/, '');
+
+/** How well a map name answers a search: 0 exact, 1 prefix, 2 contains, null no match. The `surf_`
+ * prefix is optional and a space counts as `_`, so "beginner" and "surf beginner" both find surf_beginner. */
+export function matchMapName(mapname: string, query: string): 0 | 1 | 2 | null {
+  const name = mapname.toLowerCase();
+  const needle = query.toLowerCase().replaceAll(' ', '_');
+  if (!name.includes(needle)) return null;
+  if (bareMapName(name) === bareMapName(needle)) return 0;
+  return name.startsWith(needle) || bareMapName(name).startsWith(needle) ? 1 : 2;
+}
+
+/** Whether a search is after a map, so maps list before players. */
+export function isMapQuery(query: string): boolean {
+  return /^surf[ _]/i.test(query);
+}
+
+/** Edits (insert, delete, replace) between two map names, ignoring case and the `surf_` prefix. */
+export function mapNameDistance(a: string, b: string): number {
+  const from = bareMapName(a);
+  const to = bareMapName(b);
+  let row = Array.from({ length: to.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= from.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= to.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (from[i - 1] === to[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[to.length];
+}
+
+export const MAP_SORTS = ['name', 'completions', 'tier'] as const;
+export type MapSort = (typeof MAP_SORTS)[number];
+
+/** Maps list order: A to Z, most completed first, or easiest tier first (most completed within one). */
+export function compareMaps(sort: MapSort) {
+  interface Fields { mapname: string; tier: number; completions: number }
+  return (a: Fields, b: Fields): number =>
+    (sort === 'tier' ? a.tier - b.tier : 0) ||
+    (sort === 'name' ? 0 : b.completions - a.completions) ||
+    a.mapname.localeCompare(b.mapname);
+}
+
 /** Shortest search that reaches the DB. It counts the sanitized query, so `ab'` gets empty results,
  * not an error. */
 export const MIN_SEARCH_LENGTH = 3;

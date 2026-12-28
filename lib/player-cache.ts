@@ -9,6 +9,7 @@ import { cachedFetch } from './cached-fetch';
 import { cacheSetMany } from './valkey-cache';
 import { getErrorCode, getErrorMessage } from './errors';
 import { getEnv } from './env';
+import { searchRows } from './search-query';
 
 const { PLAYERS_LIST_WARM_PAGES, PLAYERS_LIST_WARM_INTERVAL_MS } = getEnv();
 
@@ -103,8 +104,8 @@ async function fetchPlayersInternal(
   }
 
   const like = `%${sanitizedSearch}%`;
-  const [countRows] = await pool.query<RowDataPacket[]>(`SELECT COUNT(*) as total FROM ck_playerrank WHERE ${SEARCH_WHERE}`, [like, like]);
-  const total: number = countRows[0].total;
+  const countRows = await searchRows(`SELECT COUNT(*) as total FROM ck_playerrank WHERE ${SEARCH_WHERE}`, [like, like]);
+  const total = Number(countRows[0]?.total ?? 0);
   if (offset >= total) return result([], total);
 
   // Walking the index in rank order reads about ranked/total entries per match, so sparse matches
@@ -199,7 +200,7 @@ async function searchPlayersInternal(sanitizedQuery: string): Promise<PlayerSear
 
   logger.debug(`[PlayerCache] Searching players for: "${sanitizedQuery}"`);
 
-  const [rows] = await pool.query<RowDataPacket[]>(`
+  const rows = await searchRows(`
     SELECT steamid, name, points
     FROM ck_playerrank
     WHERE points > 0 AND (name LIKE ? OR steamid LIKE ?)

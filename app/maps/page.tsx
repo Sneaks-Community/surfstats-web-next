@@ -7,7 +7,7 @@ import MapsGridSkeleton from '@/components/MapsGridSkeleton';
 import { SkeletonScreen } from '@/components/Skeleton';
 import { NavigationPendingProvider, PendingContent } from '@/components/NavigationPending';
 import TierBadge from '@/components/TierBadge';
-import { mapImageUrl, getMapImagesUrl, parseIntParam, isStagedMap, ITEMS_PER_PAGE } from '@/lib/utils';
+import { mapImageUrl, getMapImagesUrl, parseIntParam, isStagedMap, matchMapName, compareMaps, MAP_SORTS, ITEMS_PER_PAGE } from '@/lib/utils';
 import Pagination from '@/components/Pagination';
 import type { MapMetadata } from '@/lib/map-cache';
 import { getAllMapMetadataFromCache, getTierDistributionFromCache } from '@/lib/map-cache';
@@ -34,6 +34,7 @@ export default async function MapsPage({
     tiers?: string | string[];
     mapper?: string | string[];
     bonuses?: string | string[];
+    sort?: string | string[];
   }>;
 }) {
   const params = await searchParams;
@@ -58,12 +59,13 @@ export default async function MapsPage({
   const tiers = tiersParams.flatMap(t => t.split(',').map(tier => parseInt(tier.trim(), 10)).filter(tier => !isNaN(tier)));
   const mapper = getParam(params.mapper);
   const bonuses = getParam(params.bonuses, 'all');
+  const sort = MAP_SORTS.find((s) => s === getParam(params.sort)) ?? 'name';
 
   const allMetadata = await getAllMapMetadataFromCache();
 
   const filteredMaps: MapMetadata[] = [];
   for (const metadata of allMetadata.values()) {
-    if (q && !metadata.mapname.toLowerCase().includes(q.toLowerCase())) continue;
+    if (q && matchMapName(metadata.mapname, q) === null) continue;
 
     if (type === 'linear' && isStagedMap(metadata)) continue;
     if (type === 'staged' && !isStagedMap(metadata)) continue;
@@ -81,7 +83,7 @@ export default async function MapsPage({
     filteredMaps.push(metadata);
   }
 
-  filteredMaps.sort((a, b) => a.mapname.localeCompare(b.mapname));
+  filteredMaps.sort(compareMaps(sort));
 
   // The filtered set is in memory, so clamp to the real page count: an out-of-range `?page=`
   // shows the last page, not an empty grid.
@@ -187,6 +189,7 @@ export default async function MapsPage({
                 ...(tiers.length > 0 && { tiers: tiers.join(',') }),
                 ...(mapper && { mapper }),
                 ...(bonuses !== 'all' && { bonuses }),
+                ...(sort !== 'name' && { sort }),
               }}
             />
           )}

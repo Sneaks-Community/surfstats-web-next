@@ -76,6 +76,14 @@ describe('players list search', () => {
     expect(result.players.map((p) => p.steamid)).toEqual([nameless.steamid]);
   });
 
+  it('matches names in any script, ignoring case', async () => {
+    const [player] = ranked.filter((p) => p.name === 'им Cinder 小明');
+    for (const term of ['им c', 'ИМ C', '小明', 'cinder 小']) {
+      expect((await getPlayersFromCache(1, term as never)).players.map((p) => p.steamid)).toEqual([player.steamid]);
+      expect((await searchPlayersFromCache(term as never)).map((p) => p.steamid)).toEqual([player.steamid]);
+    }
+  });
+
   it('returns no rows and a zero total for no matches, or a page past the last', async () => {
     expect(await getPlayersFromCache(1, 'zzqqxx' as never)).toEqual({ players: [], total: 0, totalPages: 0 });
     const beyond = await getPlayersFromCache(5, 'surfer' as never);

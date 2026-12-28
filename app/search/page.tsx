@@ -3,7 +3,7 @@ import { Search as SearchIcon, Map as MapIcon, Users, ChevronRight } from 'lucid
 import MapImage from '@/components/MapImage';
 import MapLinkWithPreview from '@/components/MapLinkWithPreview';
 import TierBadge from '@/components/TierBadge';
-import { mapImageUrl, getMapImagesUrl, MIN_SEARCH_LENGTH } from '@/lib/utils';
+import { mapImageUrl, getMapImagesUrl, isMapQuery, MIN_SEARCH_LENGTH } from '@/lib/utils';
 import { validateSearchQuery, validatePlayerName } from '@/lib/validators';
 import { searchMaps } from '@/lib/map-cache';
 import { searchPlayersFromCache } from '@/lib/player-cache';
@@ -40,6 +40,111 @@ export default async function SearchPage({
 
   const mapImagesUrl = getMapImagesUrl();
 
+  const playersColumn = (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between border-b border-border pb-2">
+        <h2 className="text-xl font-semibold text-text flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" />
+          Players
+        </h2>
+        <span className="text-sm text-text-placeholder">{players.length} {players.length === 1 ? 'result' : 'results'}</span>
+      </div>
+      
+      {players.length > 0 ? (
+        <div className="bg-surface border border-border rounded-xl overflow-hidden divide-y divide-border">
+          {players.map((player) => (
+            <Link 
+              key={player.steamid} 
+              href={`/players/${player.steamid}`}
+              className="flex items-center justify-between p-4 hover:bg-surface-hover/50 transition-colors group"
+            >
+              <div>
+                <div className="font-medium text-primary group-hover:underline">
+                  {validatePlayerName(player.name)}
+                </div>
+                <div className="text-xs text-text-placeholder mt-0.5">{player.steamid}</div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-sm text-text-muted text-right">
+                  <div className="font-medium text-text">{player.points.toLocaleString()}</div>
+                  <div className="text-[10px] uppercase tracking-wider">Points</div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-text-placeholder group-hover:text-text-muted transition-colors" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-surface border border-border rounded-xl p-8 text-center text-text-placeholder">
+          No players found matching {'"'}{query}{'"'}
+        </div>
+      )}
+      
+      {players.length === 10 && (
+        <div className="text-center">
+          <Link href={`/players?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
+            View all player results &rarr;
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+
+  const mapsColumn = (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between border-b border-border pb-2">
+        <h2 className="text-xl font-semibold text-text flex items-center gap-2">
+          <MapIcon className="h-5 w-5 text-primary" />
+          Maps
+        </h2>
+        <span className="text-sm text-text-placeholder">{maps.length} {maps.length === 1 ? 'result' : 'results'}</span>
+      </div>
+      
+      {maps.length > 0 ? (
+        <div className="bg-surface border border-border rounded-xl overflow-hidden divide-y divide-border">
+          {maps.map((map) => (
+            <div
+              key={map.mapname}
+              className="flex items-center justify-between p-4 hover:bg-surface-hover/50 transition-colors group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="relative h-12 w-16 rounded overflow-hidden bg-surface-hover flex-shrink-0">
+                  <MapImage
+                    src={mapImageUrl(mapImagesUrl, map.mapname)}
+                    alt={map.mapname}
+                    unoptimized
+                    fill
+                    className="object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div>
+                  <MapLinkWithPreview mapname={map.mapname}>
+                    {map.mapname}
+                  </MapLinkWithPreview>
+                  <div className="mt-1 flex"><TierBadge tier={map.tier} /></div>
+                </div>
+              </div>
+              <ChevronRight className="h-5 w-5 text-text-placeholder group-hover:text-text-muted transition-colors" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-surface border border-border rounded-xl p-8 text-center text-text-placeholder">
+          No maps found matching {'"'}{query}{'"'}
+        </div>
+      )}
+      
+      {maps.length === 10 && (
+        <div className="text-center">
+          <Link href={`/maps?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
+            View all map results &rarr;
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       <div className="text-center space-y-4 py-8">
@@ -67,106 +172,7 @@ export default async function SearchPage({
 
       {query.length >= MIN_SEARCH_LENGTH && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <h2 className="text-xl font-semibold text-text flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
-                Players
-              </h2>
-              <span className="text-sm text-text-placeholder">{players.length} results</span>
-            </div>
-            
-            {players.length > 0 ? (
-              <div className="bg-surface border border-border rounded-xl overflow-hidden divide-y divide-border">
-                {players.map((player) => (
-                  <Link 
-                    key={player.steamid} 
-                    href={`/players/${player.steamid}`}
-                    className="flex items-center justify-between p-4 hover:bg-surface-hover/50 transition-colors group"
-                  >
-                    <div>
-                      <div className="font-medium text-primary group-hover:underline">
-                        {validatePlayerName(player.name)}
-                      </div>
-                      <div className="text-xs text-text-placeholder mt-0.5">{player.steamid}</div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-sm text-text-muted text-right">
-                        <div className="font-medium text-text">{player.points.toLocaleString()}</div>
-                        <div className="text-[10px] uppercase tracking-wider">Points</div>
-                      </div>
-                      <ChevronRight className="h-5 w-5 text-text-placeholder group-hover:text-text-muted transition-colors" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="bg-surface border border-border rounded-xl p-8 text-center text-text-placeholder">
-                No players found matching {'"'}{query}{'"'}
-              </div>
-            )}
-            
-            {players.length === 10 && (
-              <div className="text-center">
-                <Link href={`/players?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
-                  View all player results &rarr;
-                </Link>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-2">
-              <h2 className="text-xl font-semibold text-text flex items-center gap-2">
-                <MapIcon className="h-5 w-5 text-primary" />
-                Maps
-              </h2>
-              <span className="text-sm text-text-placeholder">{maps.length} results</span>
-            </div>
-            
-            {maps.length > 0 ? (
-              <div className="bg-surface border border-border rounded-xl overflow-hidden divide-y divide-border">
-                {maps.map((map) => (
-                  <div
-                    key={map.mapname}
-                    className="flex items-center justify-between p-4 hover:bg-surface-hover/50 transition-colors group"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="relative h-12 w-16 rounded overflow-hidden bg-surface-hover flex-shrink-0">
-                        <MapImage
-                          src={mapImageUrl(mapImagesUrl, map.mapname)}
-                          alt={map.mapname}
-                          unoptimized
-                          fill
-                          className="object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                      </div>
-                      <div>
-                        <MapLinkWithPreview mapname={map.mapname}>
-                          {map.mapname}
-                        </MapLinkWithPreview>
-                        <div className="mt-1 flex"><TierBadge tier={map.tier} /></div>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-5 w-5 text-text-placeholder group-hover:text-text-muted transition-colors" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="bg-surface border border-border rounded-xl p-8 text-center text-text-placeholder">
-                No maps found matching {'"'}{query}{'"'}
-              </div>
-            )}
-            
-            {maps.length === 10 && (
-              <div className="text-center">
-                <Link href={`/maps?q=${encodeURIComponent(query)}`} className="text-sm text-primary hover:underline">
-                  View all map results &rarr;
-                </Link>
-              </div>
-            )}
-          </div>
+          {isMapQuery(query) ? <>{mapsColumn}{playersColumn}</> : <>{playersColumn}{mapsColumn}</>}
         </div>
       )}
     </div>

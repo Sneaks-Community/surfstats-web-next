@@ -2,8 +2,9 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, X, ChevronDown, ChevronUp } from 'lucide-react';
-import { useState, useTransition, useMemo, useEffect } from 'react';
+import { useCallback, useState, useTransition, useMemo, useEffect, useRef } from 'react';
 import { useDebounce } from '@/hooks/useDebounce';
+import { MAP_SORTS, type MapSort } from '@/lib/utils';
 
 interface TierOption {
   tier: number;
@@ -19,19 +20,41 @@ const parseTiers = (tiersParam: string | null): number[] => {
   return tiersParam.split(',').map(t => parseInt(t)).filter(t => !isNaN(t));
 };
 
+/** Everything in the query but the page, in a fixed order, so two URLs compare by their filters. */
+const filterString = (params: URLSearchParams): string => {
+  const filters = new URLSearchParams(params);
+  filters.delete('page');
+  filters.sort();
+  return filters.toString();
+};
+
+const SORT_LABELS: Record<MapSort, string> = {
+  name: 'Name A to Z',
+  completions: 'Most completed',
+  tier: 'Easiest tier',
+};
+
+const SELECT_CLASSES =
+  'block pl-3 pr-10 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text focus:outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors';
+
 function MapFiltersForm({
   tierOptions,
   initialQ,
   initialMapper,
   initialType,
   initialBonuses,
-  initialTiers
+  initialTiers,
+  initialSort,
+  onForeignUrl,
 }: MapFiltersProps & {
   initialQ: string;
   initialMapper: string;
   initialType: string;
   initialBonuses: string;
   initialTiers: number[];
+  initialSort: MapSort;
+  /** Called when the URL's filters are not the ones this form set. */
+  onForeignUrl: () => void;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -45,6 +68,14 @@ function MapFiltersForm({
   const [type, setType] = useState(initialType);
   const [bonuses, setBonuses] = useState(initialBonuses);
   const [selectedTiers, setSelectedTiers] = useState<number[]>(initialTiers);
+  const [sort, setSort] = useState(initialSort);
+
+  // The filters the URL holds because of this form; any other URL (Back, a nav link) reseeds it.
+  const ownFilters = useRef(filterString(searchParams));
+
+  useEffect(() => {
+    if (filterString(searchParams) !== ownFilters.current) onForeignUrl();
+  }, [searchParams, onForeignUrl]);
 
   // Live search: push the URL when the debounced filters change.
   useEffect(() => {
@@ -54,21 +85,17 @@ function MapFiltersForm({
     if (type !== 'all') params.set('type', type);
     if (bonuses !== 'all') params.set('bonuses', bonuses);
     if (selectedTiers.length > 0) params.set('tiers', selectedTiers.join(','));
-    
-    params.sort();
-    const queryString = params.toString();
+    if (sort !== 'name') params.set('sort', sort);
 
-    // Push only on a real filter change: the mount run would otherwise drop
-    // `?page=N` from a shared link and cost a redundant RSC round trip.
-    const current = new URLSearchParams(searchParams);
-    current.delete('page');
-    current.sort();
-    if (current.toString() === queryString) return;
+    // Only on a real change: the mount run would otherwise drop `?page=N` from a shared link.
+    const queryString = filterString(params);
+    if (queryString === ownFilters.current) return;
+    ownFilters.current = queryString;
 
     startTransition(() => {
       router.push(queryString ? `/maps?${queryString}` : '/maps');
     });
-  }, [debouncedSearch, debouncedMapper, type, bonuses, selectedTiers, router, searchParams]);
+  }, [debouncedSearch, debouncedMapper, type, bonuses, selectedTiers, sort, router]);
 
   const toggleTier = (tier: number) => {
     setSelectedTiers(prev =>
@@ -106,7 +133,7 @@ function MapFiltersForm({
 
   return (
     <div className="bg-surface border border-border rounded-xl p-4 space-y-4">
-      {/* Always-visible row: search + More Filters toggle */}
+      {/* Always-visible row: search, sort and the More Filters toggle */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -121,25 +148,37 @@ function MapFiltersForm({
             aria-label="Search maps"
           />
         </div>
-        <button
-          type="button"
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="px-4 py-2 bg-surface-hover hover:bg-surface-active text-text-muted hover:text-text text-sm font-medium rounded-md transition-colors inline-flex items-center gap-2 whitespace-nowrap"
-          aria-expanded={isExpanded}
-          aria-controls="advanced-filters"
-        >
-          <span>More Filters</span>
-          {advancedFiltersCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full bg-primary/10 text-primary">
-              {advancedFiltersCount}
-            </span>
-          )}
-          {isExpanded ? (
-            <ChevronUp className="h-4 w-4" />
-          ) : (
-            <ChevronDown className="h-4 w-4" />
-          )}
-        </button>
+        <div className="flex gap-3">
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as MapSort)}
+            aria-label="Sort maps"
+            className={`${SELECT_CLASSES} min-w-0 flex-1 sm:w-44 sm:flex-none`}
+          >
+            {MAP_SORTS.map((s) => (
+              <option key={s} value={s}>{SORT_LABELS[s]}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="px-4 py-2 bg-surface-hover hover:bg-surface-active text-text-muted hover:text-text text-sm font-medium rounded-md transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+            aria-expanded={isExpanded}
+            aria-controls="advanced-filters"
+          >
+            <span>More Filters</span>
+            {advancedFiltersCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full bg-primary/10 text-primary">
+                {advancedFiltersCount}
+              </span>
+            )}
+            {isExpanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
+        </div>
       </div>
 
       <div
@@ -166,7 +205,7 @@ function MapFiltersForm({
             value={type}
             onChange={(e) => setType(e.target.value)}
             aria-label="Map type"
-            className="block w-full sm:w-32 pl-3 pr-10 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text focus:outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors"
+            className={`${SELECT_CLASSES} w-full sm:w-32`}
           >
             <option value="all">All Types</option>
             <option value="linear">Linear</option>
@@ -176,7 +215,7 @@ function MapFiltersForm({
             value={bonuses}
             onChange={(e) => setBonuses(e.target.value)}
             aria-label="Number of bonuses"
-            className="block w-full sm:w-38 pl-3 pr-10 py-2 border border-border rounded-md leading-5 bg-background-secondary text-text focus:outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm transition-colors"
+            className={`${SELECT_CLASSES} w-full sm:w-38`}
           >
             <option value="all">All Bonuses</option>
             <option value="0">0 Bonuses</option>
@@ -224,26 +263,23 @@ function MapFiltersForm({
   );
 }
 
-// Seeds the form from the URL on mount only; useState ignores later initial values.
+/** Seeds the form from the URL, again whenever something other than the form changes the URL. */
 export default function MapFilters({ tierOptions }: MapFiltersProps) {
   const searchParams = useSearchParams();
-  
-  const urlParams = useMemo(() => ({
-    q: searchParams.get('q') || '',
-    mapper: searchParams.get('mapper') || '',
-    type: searchParams.get('type') || 'all',
-    bonuses: searchParams.get('bonuses') || 'all',
-    tiers: parseTiers(searchParams.get('tiers')),
-  }), [searchParams]);
-  
+  const [seed, setSeed] = useState(0);
+  const reseed = useCallback(() => setSeed((n) => n + 1), []);
+
   return (
     <MapFiltersForm
+      key={seed}
       tierOptions={tierOptions}
-      initialQ={urlParams.q}
-      initialMapper={urlParams.mapper}
-      initialType={urlParams.type}
-      initialBonuses={urlParams.bonuses}
-      initialTiers={urlParams.tiers}
+      onForeignUrl={reseed}
+      initialQ={searchParams.get('q') || ''}
+      initialMapper={searchParams.get('mapper') || ''}
+      initialType={searchParams.get('type') || 'all'}
+      initialBonuses={searchParams.get('bonuses') || 'all'}
+      initialTiers={parseTiers(searchParams.get('tiers'))}
+      initialSort={MAP_SORTS.find((s) => s === searchParams.get('sort')) ?? 'name'}
     />
   );
 }

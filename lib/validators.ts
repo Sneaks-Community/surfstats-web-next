@@ -17,13 +17,14 @@ export const mapNameSchema = z.string().trim().min(1).max(MAP_NAME_MAX_LENGTH).r
   'Map name contains invalid characters',
 );
 
-/** `_` is left unescaped so `surf_1day` matches; parameterized queries guard injection. */
+/** Any script, as player names use them all; only control characters and broken surrogates are
+ * refused. `_` is left unescaped so `surf_1day` matches; parameterized queries guard injection. */
 export const searchQuerySchema = z
   .string()
   .trim()
   .min(1)
   .max(100)
-  .regex(/^[\x20-\x7E]+$/, 'Search query contains invalid characters')
+  .regex(/^[^\p{Cc}\p{Cs}]+$/u, 'Search query contains invalid characters')
   .transform((query) => {
     let sanitized = query.replace(/[<>"'&;\\]/g, '');
     sanitized = sanitized.replace(/\s+/g, ' ').trim();

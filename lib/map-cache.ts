@@ -6,6 +6,7 @@ import { cachedFetch, type RefreshOptions } from './cached-fetch';
 import { cacheSetMany } from './valkey-cache';
 import { mapKey } from './cache-keys';
 import { getErrorCode, getErrorMessage } from './errors';
+import { compareMaps, mapNameDistance, matchMapName } from './utils';
 import { validateMapName, type SearchQuery } from './validators';
 
 export interface MapMetadata {
@@ -225,12 +226,29 @@ export async function getTotalsFromCache({ force }: RefreshOptions = {}): Promis
   });
 }
 
-/** Maps whose name contains `query`, alphabetical, at most `limit`. */
-export async function searchMaps(query: SearchQuery, limit: number): Promise<Array<Pick<MapMetadata, 'mapname' | 'tier'>>> {
-  const needle = query.toLowerCase();
-  return Array.from((await getAllMapMetadataFromCache()).values())
-    .filter((map) => map.mapname.toLowerCase().includes(needle))
-    .sort((a, b) => a.mapname.localeCompare(b.mapname))
+type MapName = Pick<MapMetadata, 'mapname' | 'tier'>;
+
+/** The `limit` lowest-scoring maps, most completed first among equals; a null score leaves a map out. */
+async function bestMaps(score: (mapname: string) => number | null, limit: number): Promise<MapName[]> {
+  const byCompletions = compareMaps('completions');
+  return Array.from((await getAllMapMetadataFromCache()).values(), (map) => ({ map, score: score(map.mapname) }))
+    .filter((entry): entry is { map: MapMetadata; score: number } => entry.score !== null)
+    .sort((a, b) => a.score - b.score || byCompletions(a.map, b.map))
     .slice(0, limit)
-    .map((map) => ({ mapname: map.mapname, tier: map.tier }));
+    .map(({ map }) => ({ mapname: map.mapname, tier: map.tier }));
+}
+
+/** Maps whose name contains `query`: exact, then prefix, then the rest, most completed first. */
+export async function searchMaps(query: SearchQuery, limit: number): Promise<MapName[]> {
+  return bestMaps((mapname) => matchMapName(mapname, query), limit);
+}
+
+/** Maps a missing `mapname` may have meant: names containing it, then those within a third of its length in edits. */
+export async function closestMaps(mapname: string, limit: number): Promise<MapName[]> {
+  const maxEdits = Math.ceil(mapname.replace(/^surf_/i, '').length / 3);
+  return bestMaps((name) => {
+    if (matchMapName(name, mapname) !== null) return 0;
+    const edits = mapNameDistance(name, mapname);
+    return edits <= maxEdits ? edits : null;
+  }, limit);
 }

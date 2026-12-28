@@ -8,7 +8,7 @@ import { apiError } from '@/lib/api-utils';
 import { MIN_SEARCH_LENGTH } from '@/lib/utils';
 
 const MAX_PLAYERS = 3;
-const MAX_MAPS = 3;
+const MAX_MAPS = 5;
 const MAX_CHARS = 50;
 
 export async function GET(request: NextRequest) {

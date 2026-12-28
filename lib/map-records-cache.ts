@@ -1,6 +1,7 @@
 import 'server-only';
 import { mapCachedFetch } from './map-cached-fetch';
 import pool from './db';
+import { searchRows } from './search-query';
 import type { RowDataPacket } from 'mysql2';
 import { DEFAULT_RECORD_SORT, type RecordSort } from './validators';
 
@@ -303,7 +304,7 @@ export async function searchLeaderboardRecordsFromCache(
       );
       const wr_time: number | null = wrRows[0]?.wr_time ?? null;
 
-      const [rows] = await pool.query<Array<MapRecord & RowDataPacket>>(
+      const rows = await searchRows<MapRecord & RowDataPacket>(
         `SELECT ranked.steamid, ranked.name, ranked.runtimepro, ranked.date, ranked.startspeed,
                 ranked.\`rank\`, ? AS wr_time
          FROM (
@@ -346,7 +347,7 @@ export async function searchStageRecordsFromCache(
       );
       const wr_time: number | null = wrRows[0]?.wr_time ?? null;
 
-      const [rows] = await pool.query<Array<StageRecord & RowDataPacket>>(
+      const rows = await searchRows<StageRecord & RowDataPacket>(
         `SELECT ranked.steamid, ranked.name, ranked.stage, ranked.runtime, ranked.date, ranked.startspeed,
                 ranked.\`rank\`, ? AS wr_time
          FROM (
@@ -384,7 +385,7 @@ export async function searchBonusRecordsFromCache(
     errorLabel: `bonus ${bonus} search results (query "${query}")`,
     expensive: true,
     fetch: async (validMapname) => {
-      const [rows] = await pool.query<Array<BonusRecord & RowDataPacket>>(
+      const rows = await searchRows<BonusRecord & RowDataPacket>(
         `SELECT ranked.steamid, ranked.name, ranked.zonegroup, ranked.runtime, ranked.date, ranked.startspeed,
                 ranked.\`rank\`,
                 (SELECT MIN(runtime) FROM ck_bonus WHERE mapname = ? AND zonegroup = ranked.zonegroup) AS wr_time

@@ -8,7 +8,7 @@ import TierBadge from '@/components/TierBadge';
 import { useRouter } from 'next/navigation';
 import { Search, User, Map } from 'lucide-react';
 import { useMapImagesUrl } from '@/lib/ClientConfigContext';
-import { mapImageUrl, MIN_SEARCH_LENGTH } from '@/lib/utils';
+import { isMapQuery, mapImageUrl, MIN_SEARCH_LENGTH } from '@/lib/utils';
 import { clientError } from '@/lib/client-logger';
 import { getErrorMessage, isAbortError } from '@/lib/errors';
 import { fetchJson } from '@/lib/fetch-json';
@@ -53,6 +53,8 @@ export function SearchDropdown() {
   const mapImagesUrl = useMapImagesUrl();
 
   const totalResults = results.players.length + results.maps.length;
+  const mapsFirst = isMapQuery(resultsQuery ?? '');
+  const searchHref = `/search?q=${encodeURIComponent(query)}`;
   const noMatches = resultsQuery !== null && totalResults === 0 && error === null;
 
   // Aborts the previous request so a stale response can't overwrite a newer one.
@@ -140,7 +142,7 @@ export function SearchDropdown() {
       case 'ArrowDown':
         e.preventDefault();
         setSelectedIndex(prev =>
-          prev < totalResults - 1 ? prev + 1 : prev
+          prev < (totalResults > 0 ? totalResults : -1) ? prev + 1 : prev
         );
         break;
       case 'ArrowUp':
@@ -153,7 +155,7 @@ export function SearchDropdown() {
           navigateToSelected();
         } else if (query.length >= MIN_SEARCH_LENGTH) {
           // Same as the form submit, but client-side.
-          router.push(`/search?q=${encodeURIComponent(query)}`);
+          router.push(searchHref);
         }
         setIsOpen(false);
         setSelectedIndex(-1);
@@ -170,17 +172,12 @@ export function SearchDropdown() {
     }
   };
 
+  // Options in display order: the two result sections, then the "All results" row.
   const navigateToSelected = () => {
-    if (selectedIndex < 0) return;
-
-    if (selectedIndex < results.players.length) {
-      const player = results.players[selectedIndex];
-      router.push(`/players/${player.steamid}`);
-    } else {
-      const mapIndex = selectedIndex - results.players.length;
-      const map = results.maps[mapIndex];
-      router.push(`/maps/${map.mapname}`);
-    }
+    const players = results.players.map((player) => `/players/${player.steamid}`);
+    const maps = results.maps.map((map) => `/maps/${map.mapname}`);
+    const hrefs = [...(mapsFirst ? [...maps, ...players] : [...players, ...maps]), searchHref];
+    if (hrefs[selectedIndex]) router.push(hrefs[selectedIndex]);
   };
 
   // The highlighted option belongs to the old text, so Enter must not open it after an edit.
@@ -199,6 +196,83 @@ export function SearchDropdown() {
   const optionId = (index: number) => `search-option-${index}`;
 
   const showDropdown = isOpen && query.length >= MIN_SEARCH_LENGTH && (totalResults > 0 || error !== null || noMatches);
+
+  const playersSection = results.players.length > 0 && (
+    <div>
+      <div className="px-3 py-1 text-xs font-medium text-text-muted uppercase tracking-wider flex items-center gap-1">
+        <User className="h-3 w-3" />
+        Players
+      </div>
+      {results.players.map((player, index) => {
+        const itemIndex = (mapsFirst ? results.maps.length : 0) + index;
+        return (
+          <Link
+            key={player.steamid}
+            id={optionId(itemIndex)}
+            href={`/players/${player.steamid}`}
+            onClick={() => setIsOpen(false)}
+            className={`flex items-center gap-2 px-3 py-1.5 hover:bg-surface-hover transition-colors ${
+              selectedIndex === itemIndex ? 'bg-surface-hover' : ''
+            }`}
+            role="option"
+            aria-selected={selectedIndex === itemIndex}
+          >
+            <PlayerAvatar src={player.avatarmedium} name={player.name} className="h-6 w-6 rounded-full text-[10px]" />
+            <span className="text-text text-sm font-medium truncate flex-1">
+              {player.name}
+            </span>
+            <span className="text-text-muted text-xs shrink-0">
+              {player.points.toLocaleString()} pts
+            </span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+
+  const mapsSection = results.maps.length > 0 && (
+    <div>
+      <div className="px-3 py-1 text-xs font-medium text-text-muted uppercase tracking-wider flex items-center gap-1">
+        <Map className="h-3 w-3" />
+        Maps
+      </div>
+      {results.maps.map((map, index) => {
+        const itemIndex = (mapsFirst ? 0 : results.players.length) + index;
+        const imageSrc = mapImageUrl(mapImagesUrl, map.mapname);
+        return (
+          <Link
+            key={map.mapname}
+            id={optionId(itemIndex)}
+            href={`/maps/${map.mapname}`}
+            onClick={() => setIsOpen(false)}
+            className={`flex items-center gap-2 px-3 py-1.5 hover:bg-surface-hover transition-colors ${
+              selectedIndex === itemIndex ? 'bg-surface-hover' : ''
+            }`}
+            role="option"
+            aria-selected={selectedIndex === itemIndex}
+          >
+            <div className="w-6 h-6 rounded bg-zinc-800 overflow-hidden shrink-0 relative">
+              <Image
+                src={imageSrc}
+                alt=""
+                fill
+                sizes="24px"
+                className="object-cover"
+                unoptimized
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
+            </div>
+            <span className="text-text text-sm font-medium truncate flex-1">
+              {map.mapname}
+            </span>
+            <TierBadge tier={map.tier} />
+          </Link>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -235,7 +309,7 @@ export function SearchDropdown() {
         <div
           id="search-dropdown"
           role="listbox"
-          className="absolute z-50 mt-1 w-full bg-surface border border-border rounded-md shadow-lg"
+          className="absolute z-50 mt-1 w-full bg-surface border border-border divide-y divide-border rounded-md shadow-lg"
         >
           {error && (
             <div className="px-3 py-2 flex items-center justify-between gap-2">
@@ -253,78 +327,21 @@ export function SearchDropdown() {
             <p className="px-3 py-2 text-text-muted text-sm">No players or maps match “{resultsQuery}”</p>
           )}
 
-          {results.players.length > 0 && (
-            <div>
-              <div className="px-3 py-1 text-xs font-medium text-text-muted uppercase tracking-wider flex items-center gap-1">
-                <User className="h-3 w-3" />
-                Players
-              </div>
-              {results.players.map((player, index) => (
-                <Link
-                  key={player.steamid}
-                  id={optionId(index)}
-                  href={`/players/${player.steamid}`}
-                  onClick={() => setIsOpen(false)}
-                  className={`flex items-center gap-2 px-3 py-1.5 hover:bg-surface-hover transition-colors ${
-                    selectedIndex === index ? 'bg-surface-hover' : ''
-                  }`}
-                  role="option"
-                  aria-selected={selectedIndex === index}
-                >
-                  <PlayerAvatar src={player.avatarmedium} name={player.name} className="h-6 w-6 rounded-full text-[10px]" />
-                  <span className="text-text text-sm font-medium truncate flex-1">
-                    {player.name}
-                  </span>
-                  <span className="text-text-muted text-xs shrink-0">
-                    {player.points.toLocaleString()} pts
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
+          {mapsFirst ? <>{mapsSection}{playersSection}</> : <>{playersSection}{mapsSection}</>}
 
-          {results.maps.length > 0 && (
-            <div className={results.players.length > 0 ? 'border-t border-border' : ''}>
-              <div className="px-3 py-1 text-xs font-medium text-text-muted uppercase tracking-wider flex items-center gap-1">
-                <Map className="h-3 w-3" />
-                Maps
-              </div>
-              {results.maps.map((map, index) => {
-                const itemIndex = results.players.length + index;
-                const imageSrc = mapImageUrl(mapImagesUrl, map.mapname);
-                return (
-                  <Link
-                    key={map.mapname}
-                    id={optionId(itemIndex)}
-                    href={`/maps/${map.mapname}`}
-                    onClick={() => setIsOpen(false)}
-                    className={`flex items-center gap-2 px-3 py-1.5 hover:bg-surface-hover transition-colors ${
-                      selectedIndex === itemIndex ? 'bg-surface-hover' : ''
-                    }`}
-                    role="option"
-                    aria-selected={selectedIndex === itemIndex}
-                  >
-                    <div className="w-6 h-6 rounded bg-zinc-800 overflow-hidden shrink-0 relative">
-                      <Image
-                        src={imageSrc}
-                        alt=""
-                        fill
-                        sizes="24px"
-                        className="object-cover"
-                        unoptimized
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    </div>
-                    <span className="text-text text-sm font-medium truncate flex-1">
-                      {map.mapname}
-                    </span>
-                    <TierBadge tier={map.tier} />
-                  </Link>
-                );
-              })}
-            </div>
+          {totalResults > 0 && (
+            <Link
+              id={optionId(totalResults)}
+              href={searchHref}
+              onClick={() => setIsOpen(false)}
+              className={`block truncate px-3 py-2 text-sm text-primary hover:bg-surface-hover transition-colors ${
+                selectedIndex === totalResults ? 'bg-surface-hover' : ''
+              }`}
+              role="option"
+              aria-selected={selectedIndex === totalResults}
+            >
+              All results for “{query.trim()}”
+            </Link>
           )}
         </div>
       )}

@@ -10,6 +10,9 @@ import {
   parseIntParam,
   sortRecords,
   wrDiff,
+  matchMapName,
+  mapNameDistance,
+  compareMaps,
   formatTimeDiff,
   isValidTimeZone,
   getDisplayTz,
@@ -241,5 +244,39 @@ describe('nameInitials', () => {
     expect(nameInitials('')).toBe('?');
     expect(nameInitials(null)).toBe('?');
     expect(nameInitials('★ ~~')).toBe('?');
+  });
+});
+
+describe('matchMapName', () => {
+  it('grades exact, prefix and contained matches, with the surf_ prefix optional', () => {
+    expect(matchMapName('surf_beginner', 'SURF_BEGINNER')).toBe(0);
+    expect(matchMapName('surf_beginner', 'beginner')).toBe(0);
+    expect(matchMapName('surf_beginner', 'surf beginner')).toBe(0);
+    expect(matchMapName('surf_beginner', 'surf_b')).toBe(1);
+    expect(matchMapName('surf_beginner', 'beg')).toBe(1);
+    expect(matchMapName('surf_beginner', 'ginner')).toBe(2);
+    expect(matchMapName('surf_beginner', 'mesa')).toBeNull();
+  });
+});
+
+describe('mapNameDistance', () => {
+  it('counts edits, ignoring case and the surf_ prefix', () => {
+    expect(mapNameDistance('surf_beginer', 'surf_beginner')).toBe(1);
+    expect(mapNameDistance('Mesa', 'surf_mesa')).toBe(0);
+    expect(mapNameDistance('surf_', 'surf_abc')).toBe(3);
+  });
+});
+
+describe('compareMaps', () => {
+  it('orders by name, by completions, or by tier with completions within it', () => {
+    const maps = [
+      { mapname: 'surf_a', tier: 2, completions: 5 },
+      { mapname: 'surf_b', tier: 1, completions: 5 },
+      { mapname: 'surf_c', tier: 1, completions: 9 },
+    ];
+    const order = (sort: 'name' | 'completions' | 'tier') => [...maps].reverse().sort(compareMaps(sort)).map((m) => m.mapname.slice(-1)).join('');
+    expect(order('name')).toBe('abc');
+    expect(order('completions')).toBe('cab');
+    expect(order('tier')).toBe('cba');
   });
 });

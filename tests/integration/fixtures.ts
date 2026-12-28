@@ -59,7 +59,7 @@ export const PLAYERS: Player[] = Array.from({ length: 75 }, (_, i) => {
   if (i >= 70) points = 0;
   return {
     steamid: steamid(i),
-    name: i === 33 ? null : i % 7 === 0 ? `surfer${String(i).padStart(2, '0')}` : `player${String(i).padStart(2, '0')}`,
+    name: i === 33 ? null : i === 45 ? 'им Cinder 小明' : i % 7 === 0 ? `surfer${String(i).padStart(2, '0')}` : `player${String(i).padStart(2, '0')}`,
     country: i % 11 === 0 ? 'The United States' : ['United States', 'Canada', 'Germany'][i % 3],
     points,
     finishedmaps: 200 - Math.floor(i / 2), // pairs share a count
