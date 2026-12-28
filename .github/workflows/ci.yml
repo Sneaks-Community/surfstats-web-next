@@ -1,13 +1,25 @@
 name: CI
 
 on:
-  push:
-    branches: [ main ]
   pull_request:
     branches: [ main ]
+  # Pushes to main, releases and weekly rebuilds: release-docker.yml publishes only if every job passes.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check out, test and build
+        type: string
+        required: true
+      labels:
+        description: Image labels, one per line
+        type: string
+      rebuild:
+        description: An unchanged release on a newer base image
+        type: boolean
 
+# Not `github.workflow`: in a called run that names the caller, and sharing its group deadlocks.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +35,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.1.0
@@ -30,16 +45,20 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
+      # The audits read only the lockfile, so they run before any dependency's install script.
+      # A rebuild skips this one: its npm deps already shipped in :latest, so failing it would
+      # only withhold the base-image fixes.
+      - name: npm audit (fail on high, production deps)
+        if: ${{ !inputs.rebuild }}
+        run: npm audit --omit=dev --audit-level=high
 
       # Dev deps never ship in the image, but they run during its build,
       # so they still block on critical advisories (e.g. malware).
-      - name: npm audit (fail on high, production deps)
-        run: npm audit --omit=dev --audit-level=high
-
       - name: npm audit (fail on critical, all deps)
         run: npm audit --audit-level=critical
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Lint
         run: npm run lint
@@ -53,8 +72,11 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Rebuilds skip this job and the next: the release passed them on this same commit, and a newer
+  # database or Playwright image here would fail its older tests.
   integration:
     name: Integration tests (${{ matrix.db.name }})
+    if: ${{ !inputs.rebuild }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -79,6 +101,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.1.0
@@ -97,6 +122,7 @@ jobs:
 
   browser:
     name: Browser tests
+    if: ${{ !inputs.rebuild }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The image the screenshot baselines were taken in (fonts decide the pixels); keep its tag
@@ -124,6 +150,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.1.0
@@ -159,6 +188,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }} # empty on pull requests = default checkout
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
@@ -167,12 +199,30 @@ jobs:
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
-          push: false
-          load: true
           target: production
-          tags: surfstats-web-next:test
+          labels: ${{ inputs.labels }}
+          outputs: type=oci,dest=${{ runner.temp }}/image.tar
+          provenance: mode=max
+          sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Uploaded before `npm ci`, so no dependency script can touch the file that gets published.
+      - name: Keep the image for publishing
+        if: inputs.ref != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          compression-level: 0 # its layers are already compressed
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true # a re-run replaces its first attempt
+
+      - name: Load the image into Docker
+        run: |
+          skopeo copy "oci-archive:$RUNNER_TEMP/image.tar" "docker-archive:$RUNNER_TEMP/smoke.tar:surfstats-web-next:test"
+          docker load --input "$RUNNER_TEMP/smoke.tar"
 
       # The smoke test seeds its database with tests/integration/fixtures.ts, which needs mysql2.
       - name: Setup Node.js

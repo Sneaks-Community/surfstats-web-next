@@ -9,8 +9,9 @@ on:
   schedule:
     - cron: '0 5 * * 6'
 
+# Per event: a push to main must not cancel a running weekly rebuild, which has the same ref.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,102 +21,38 @@ env:
   IMAGE: ghcr.io/sneaks-community/surfstats-web-next
 
 jobs:
-  # Gates every publish on the revision the image is built from (next build runs in the image
-  # build). Read-only token: npm ci runs dependency scripts, so it never shares packages: write.
-  quality:
-    name: Lint, Test & Audit
+  resolve:
+    name: Resolve revision and tags
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     outputs:
-      tag: ${{ steps.release.outputs.tag }}
-      version: ${{ steps.release.outputs.version }}
-      sha: ${{ steps.sha.outputs.sha }}
+      sha: ${{ steps.revision.outputs.sha }}
+      tags: ${{ steps.meta.outputs.tags }}
+      labels: ${{ steps.meta.outputs.labels }}
 
     steps:
-      # Weekly rebuild targets the last release, not main HEAD — :latest must
-      # stay released code, just with patched base packages. No release yet
-      # leaves tag empty, which skips the build below.
-      - name: Resolve release ref
-        id: release
-        if: github.event_name == 'schedule'
+      # Weekly rebuild targets the last release, not main HEAD: :latest must stay released code,
+      # just with patched base packages. No release yet leaves sha empty, which skips the rest.
+      - name: Resolve revision
+        id: revision
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null); then
-            echo "::notice::No published release yet — nothing to rebuild."
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if ! tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null); then
+            echo "::notice::No published release yet, nothing to rebuild."
+            exit 0
+          fi
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" -q .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout repository
-        uses: actions/checkout@v7.0.1
-        with:
-          # empty on non-schedule runs = default checkout
-          ref: ${{ steps.release.outputs.tag }}
-          persist-credentials: false
-
-      - name: Record revision
-        id: sha
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      # The weekly rebuild skips this: its npm deps already shipped in
-      # :latest, so failing it would only withhold the base-image fixes.
-      - name: npm audit (fail on high, production deps)
-        if: github.event_name != 'schedule'
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: npm audit (fail on critical, all deps)
-        run: npm audit --audit-level=critical
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Test
-        run: npm test
-
-  build:
-    name: Build and Push Image
-    needs: quality
-    # No release yet leaves tag empty on the weekly run: nothing to rebuild.
-    if: github.event_name != 'schedule' || needs.quality.outputs.tag != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.quality.outputs.sha }}
-          persist-credentials: false
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set image metadata
         id: meta
+        if: steps.revision.outputs.sha != ''
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
@@ -124,29 +61,49 @@ jobs:
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}
             type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
             type=raw,value=dev,enable=${{ github.event_name == 'push' }}
-            type=raw,value=latest,enable=${{ needs.quality.outputs.tag != '' }}
-            type=raw,value=${{ needs.quality.outputs.version }},enable=${{ needs.quality.outputs.tag != '' }}
+            type=raw,value=latest,enable=${{ github.event_name == 'schedule' }}
+            type=raw,value=${{ steps.revision.outputs.version }},enable=${{ github.event_name == 'schedule' }}
           # The default is the event's commit, which on the weekly run is main, not the release.
-          labels: org.opencontainers.image.revision=${{ needs.quality.outputs.sha }}
+          labels: org.opencontainers.image.revision=${{ steps.revision.outputs.sha }}
 
-      - name: Build and push image
-        uses: docker/build-push-action@v7
+  # Every job in ci.yml gates the publish, on the revision the image is built from.
+  validate:
+    name: Validate
+    needs: resolve
+    if: needs.resolve.outputs.sha != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+      labels: ${{ needs.resolve.outputs.labels }}
+      rebuild: ${{ github.event_name == 'schedule' }}
+
+  # The only job that can write packages; it runs no code from this repository or its dependencies.
+  publish:
+    name: Publish tested image
+    needs: [resolve, validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+
+    steps:
+      - name: Download the tested image
+        uses: actions/download-artifact@v8
         with:
-          context: .
-          target: production
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          provenance: mode=max
-          sbom: true
+          name: image
 
-      #- name: Prune orphaned image versions
-      #  uses: snok/container-retention-policy@v3.1.0
-      #  with:
-      #    account: ${{ github.repository_owner }}
-      #    token: ${{ secrets.GITHUB_TOKEN }}
-      #    image-names: surfstats-web-next
-      #    tag-selection: untagged
-      #    cut-off: 1w
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Copied, not rebuilt: same digest, with its provenance and SBOM.
+      - name: Push the image
+        env:
+          TAGS: ${{ needs.resolve.outputs.tags }}
+        run: |
+          for tag in $TAGS; do
+            skopeo copy --all --preserve-digests oci-archive:image.tar "docker://$tag"
+          done

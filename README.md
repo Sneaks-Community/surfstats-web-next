@@ -239,7 +239,7 @@ IMAGE=surfstats-web-next:test ROLLBACK_IMAGE=ghcr.io/sneaks-community/surfstats-
 
 ### Upgrades and rollback
 
-An image is published to `ghcr.io/sneaks-community/surfstats-web-next` only after the dependency audit, lint, typecheck and tests pass on the commit it is built from.
+An image is published to `ghcr.io/sneaks-community/surfstats-web-next` only after every CI job passes on the commit it is built from, and it is the same image the smoke test ran, copied without a rebuild. The weekly rebuild of a release skips the database and browser tests, which that commit already passed.
 
 | Tag | Contents |
 | --- | --- |
