@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
@@ -20,10 +20,10 @@
   "dependencies": {
     "chart.js": "^4.6.4",
     "chartjs-chart-geo": "^4.3.6",
-    "country-flag-icons": "^1.6.20",
+    "country-flag-icons": "^1.6.22",
     "gamedig": "^5.3.3",
     "i18n-iso-countries": "^7.14.0",
-    "lucide-react": "^1.96.0",
+    "lucide-react": "^1.98.0",
     "mysql2": "^3.27.0",
     "next": "^16.5.3",
     "pino": "^10.4.0",
@@ -49,10 +49,10 @@
     "eslint-config-next": "^16.5.3",
     "tailwindcss": "4.3.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "8.78.0",
+    "typescript-eslint": "8.79.0",
     "vitest": "^5.1.2"
   },
   "overrides": {
-    "fast-xml-parser": "5.12.1"
+    "fast-xml-parser": "5.12.2"
   }
 }
